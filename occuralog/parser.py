@@ -47,7 +47,13 @@ RULES = {
         "nahi aaya", "nahi aya", "nahi aayi", "nahi ayi",
         "delay", "late", "delayed", "truck nahi",
         "pohoncha nahi", "abhi tak nahi", "breakdown",
-        "puncture", "accident", "ruka hua", "ruki hui",
+        # "accident" was in this list and is not a delay word. It fired on
+        # workplace injuries (order 5100, "floor pe ek accident ho gaya"),
+        # tagging a safety incident as a delivery delay and inflating the
+        # delayed-order count. It belongs to safety_incident only. Vehicle
+        # incidents that genuinely delay a delivery are still caught by
+        # "breakdown", "puncture", "truck nahi", "late", and "nahi pohoncha".
+        "puncture", "ruka hua", "ruki hui",
         "nahi pohoncha", "deliver nahi",
     ],
     "material_shortage": [
