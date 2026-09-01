@@ -1,6 +1,6 @@
 # ✦ Occuralog
 
-**A syncretic library for unified operational intelligence.**
+**A library for unified operational intelligence.**
 
 *Built under Occuris AI · Early experimental development — contributions welcome*
 
@@ -28,49 +28,43 @@ Occuralog starts here.
 
 ## What is Occuralog?
 
-Occuralog is a **syncretic library** — it borrows the right tool from the right language for each layer of the problem.
-
 It ingests what is already happening — WhatsApp exports, Excel files, ERP API calls — structures it into a unified timestamped event log, and makes it queryable. So that question takes seconds, not hours.
 
 ```python
-from occuralog import EventStream
+from occuralog.parser import WhatsAppParser
 
-stream = EventStream(source="whatsapp_export.txt")
-stream.ingest()
-stream.query("why was order #4821 delayed")
+parser = WhatsAppParser("tests/fixtures/manufacturing_whatsapp_sample.txt")
+events = parser.parse()
+parser.summary()
 ```
 
-Everything underneath — concurrent ingestion, legacy format parsing, anomaly detection, semantic search — is invisible to the developer. The API stays clean regardless of how messy the input is.
+That is the whole public surface today: a rule-based WhatsApp export parser that
+emits timestamped, classified JSON events. Ingestion, storage, and querying are
+not built yet.
+
+The API stays the same regardless of how messy the input is.
 
 ---
 
 ## Architecture
 
-Occuralog is syncretic by design. Each layer uses the language built for that job:
-
-| Layer | Technology | Why |
-|---|---|---|
-| Event ingestion | Rust | Concurrent, append-only, zero GC pauses, compiles to a small binary that runs on cheap hardware |
-| Legacy format parsing | C++ via FFI | Battle-tested libraries for malformed Excel, fixed-width ERP exports, broken EDI — called from Rust |
-| Orchestration + ML | Python | Anomaly detection, LLM extraction, scheduling, API exposure — the glue layer |
-| Storage + search | PostgreSQL + pgvector | Structured event log and semantic search over unstructured notes in one database |
+Occuralog is a Python library. Parsing, classification, and timeline
+derivation all run in process, with no service to deploy.
 
 ### The Algorithm
 
 ```
-Raw Input (WhatsApp / Excel / ERP API)
+Raw Input (WhatsApp export)
         ↓
-Ingestion       — concurrent intake, append-only write             (Rust)
+Parsing         — normalise format, handle malformed data       (built)
         ↓
-Parsing         — normalise format, handle malformed data           (C++ via FFI)
+Extraction      — unstructured text → structured JSON events    (built, rule-based)
         ↓
-Extraction      — unstructured text → structured JSON events        (Python + LLM)
+Timelines       — per-order event ordering, open-delay detection (built)
         ↓
-Storage         — timestamped event log + semantic index            (PostgreSQL + pgvector)
+Storage         — durable event log                             (not built)
         ↓
-Detection       — anomaly and pattern recognition over event stream (Python)
-        ↓
-Query           — natural language → structured answer
+Query           — natural language → structured answer          (not built)
 ```
 
 The algorithm does not change across domains. The extraction rules and schema do.
@@ -78,17 +72,19 @@ A factory floor today. A hospital ward log tomorrow. A construction site RFI tra
 
 ### v0.1 Extraction Strategy
 
-Start with rules: if a message contains *delay, nahi aya, late, pending* — classify as a delay event. This captures roughly 60% of cases with zero ML overhead. For everything the rules miss, the LLM handles extraction. Every run is tracked in MLflow so the rule layer and LLM layer improve independently over time.
+Start with rules: if a message contains *delay, nahi aya, late, pending* — classify as a delay event. Everything the rules miss is emitted as `unknown` for a later LLM pass.
+
+The rules currently match a keyword on most messages in the synthetic fixture, but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether the label was correct. No labelled ground truth exists yet, so no accuracy figure is published here.
 
 ### Library Structure
 
 ```
 occuralog/
-├── core/        # Rust      — event bus, log writer, concurrent ingestion
-├── parsers/     # C++ FFI   — Excel, CSV, legacy ERP format parsers
-├── pipeline/    # Python    — orchestration, scheduling, anomaly detection
-├── store/       # Postgres  — event storage, time-series queries, pgvector
-└── sdk/         # Python    — the API developers actually import
+├── occuralog/
+│   ├── parser.py         # WhatsApp export -> classified JSON events
+│   └── timeline.py       # per-order timelines + open-delay detection
+├── tests/                # fixtures and test suite
+└── output/               # generated events.json
 ```
 
 ---
@@ -97,26 +93,16 @@ occuralog/
 
 This library is in early experimental development. Everything is being built in public.
 
-- [x] Core ingestion layer (Rust)
+- [ ] Core ingestion layer
 - [x] WhatsApp export parser (Python v0.1)
-- [ ] Excel parser (C++ via FFI)
+- [x] Per-order timelines + open-delay detection
+- [ ] Excel parser
 - [ ] PostgreSQL event store
 - [ ] Extraction pipeline (rule-based + LLM fallback)
 - [ ] Anomaly detection (statistical baseline)
 - [ ] Natural language query interface
-- [ ] MLflow experiment tracking
 
-**v0.1 milestone:** Accept a WhatsApp export, parse it with rule-based extraction, write structured events to PostgreSQL, expose a simple Python query API, log extraction accuracy to MLflow. Once that works reliably on real messy data — everything else builds on this foundation.
-
----
-
-## Long-term Vision
-
-Occuralog is a library today.
-
-The long-term vision is a **syncretic language** — one that natively expresses the concepts this library currently stitches together across four languages. A language designed for operational intelligence the way Julia was designed for scientific computing, or the way Rust was designed for systems safety.
-
-That is a multi-year project. The library is where it starts — because you need to know what you wish the language had before you can design it. Occuralog is the research phase.
+**v0.1 milestone:** Accept a WhatsApp export, parse it with rule-based extraction, derive per-order timelines, and expose a simple Python query API. Once that works reliably on real messy data — everything else builds on this foundation.
 
 ---
 

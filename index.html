@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Occuralog — A syncretic library for unified operational intelligence</title>
+<title>Occuralog — A library for unified operational intelligence</title>
 <meta name="description" content="Occuralog turns fragmented operational data — WhatsApp, Excel, ERP — into a unified, queryable event log. Built under Occuris AI. Early experimental development.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -286,7 +286,6 @@
     <a href="#problem">The Problem</a>
     <a href="#what">What It Is</a>
     <a href="#architecture">Architecture</a>
-    <a href="#vision">Vision</a>
     <a href="#contribute">Contribute</a>
   </div>
   <a href="#subscribe" class="btn btn-ghost" style="padding:0.6rem 1.2rem; font-size:0.85rem;">Subscribe</a>
@@ -298,13 +297,12 @@
   <section class="hero">
     <div class="hero-status"><span class="pulse"></span> EARLY EXPERIMENTAL DEVELOPMENT — BUILT IN PUBLIC</div>
     <h1 class="hero-title">Occuralog</h1>
-    <p class="hero-sub">A syncretic library for unified operational intelligence — turning <strong>WhatsApp threads, Excel sheets, and broken ERP exports</strong> into one queryable event log. The research phase before it becomes a language.</p>
+    <p class="hero-sub">A library for unified operational intelligence — turning <strong>WhatsApp threads, Excel sheets, and broken ERP exports</strong> into one queryable event log.</p>
     <div class="hero-ctas">
       <a href="https://github.com/kashaffatimajaffrey-design/occuralog" class="btn btn-primary" target="_blank" rel="noopener">View on GitHub →</a>
       <a href="#contribute" class="btn btn-ghost">How to Contribute</a>
     </div>
     <div class="hero-meta">
-      <span><b>4</b>languages, one library</span>
       <span><b>v0.1</b>milestone in progress</span>
       <span><b>MIT</b>licensed, open</span>
     </div>
@@ -332,17 +330,17 @@
     <div class="eyebrow">What Is Occuralog</div>
     <div class="two-col">
       <div>
-        <h2 style="font-size:clamp(1.8rem,3.5vw,2.6rem); margin-bottom:1.2rem;">A syncretic library — the right tool, for each layer of the problem.</h2>
-        <p style="color:var(--muted); font-size:1.02rem;">It ingests what's already happening — WhatsApp exports, Excel files, ERP API calls — structures it into a unified timestamped event log, and makes it queryable. So the question takes seconds, not hours. Everything underneath — concurrent ingestion, legacy parsing, anomaly detection, semantic search — stays invisible to the developer. The API stays clean regardless of how messy the input is.</p>
+        <h2 style="font-size:clamp(1.8rem,3.5vw,2.6rem); margin-bottom:1.2rem;">One event log, from the tools a factory already uses.</h2>
+        <p style="color:var(--muted); font-size:1.02rem;">It ingests what's already happening — WhatsApp exports, Excel files, ERP API calls — structures it into a unified timestamped event log, and makes it queryable. So the question takes seconds, not hours. Today that means WhatsApp exports: parsed into classified events, assembled into per-order timelines, with open delays flagged. Excel, ERP feeds, and natural-language query are not built yet.</p>
       </div>
       <div class="code-block">
-<span class="kw">from</span> occuralog <span class="kw">import</span> <span class="fn">EventStream</span>
+<span class="kw">from</span> occuralog.parser <span class="kw">import</span> <span class="fn">WhatsAppParser</span>
+<span class="kw">from</span> occuralog.timeline <span class="kw">import</span> <span class="fn">order_detail</span>
 
-stream = <span class="fn">EventStream</span>(source=<span class="str">"whatsapp_export.txt"</span>)
-stream.<span class="fn">ingest</span>()
-stream.<span class="fn">query</span>(<span class="str">"why was order #4821 delayed"</span>)
+events = <span class="fn">WhatsAppParser</span>(<span class="str">"whatsapp_export.txt"</span>).<span class="fn">parse</span>()
+detail = <span class="fn">order_detail</span>(events, <span class="str">"4821"</span>)
 
-<span class="cm"># → structured answer, not a four-hour phone chain</span>
+<span class="cm"># → detail["timeline"], detail["citations"], detail["open_delay"]</span>
       </div>
     </div>
   </section>
@@ -350,30 +348,30 @@ stream.<span class="fn">query</span>(<span class="str">"why was order #4821 dela
   <!-- ================= ARCHITECTURE ================= -->
   <section id="architecture">
     <div class="eyebrow">Architecture</div>
-    <h2 style="font-size:clamp(1.8rem,3.5vw,2.6rem); margin-bottom:0.5rem;">Syncretic by design.</h2>
-    <p style="color:var(--muted); max-width:640px;">Each layer uses the language built for that job.</p>
+    <h2 style="font-size:clamp(1.8rem,3.5vw,2.6rem); margin-bottom:0.5rem;">What is built, and what is not.</h2>
+    <p style="color:var(--muted); max-width:640px;">Occuralog is a Python library. Everything runs in process — there is no service to deploy.</p>
 
     <div class="panel" style="margin-top:2rem;">
       <table class="layer-table">
         <tr>
-          <td class="l-name">EVENT INGESTION</td>
-          <td class="l-tech">Rust</td>
-          <td class="l-why">Concurrent, append-only, zero GC pauses — compiles to a small binary that runs on cheap hardware.</td>
-        </tr>
-        <tr>
-          <td class="l-name">LEGACY PARSING</td>
-          <td class="l-tech">C++ <span style="color:var(--muted-dim); font-weight:400;">via FFI</span></td>
-          <td class="l-why">Battle-tested libraries for malformed Excel, fixed-width ERP exports, broken EDI — called from Rust.</td>
-        </tr>
-        <tr>
-          <td class="l-name">ORCHESTRATION + ML</td>
+          <td class="l-name">PARSING</td>
           <td class="l-tech">Python</td>
-          <td class="l-why">Anomaly detection, LLM extraction, scheduling, API exposure — the glue layer.</td>
+          <td class="l-why">WhatsApp export &rarr; timestamped, classified JSON events. Built.</td>
         </tr>
         <tr>
-          <td class="l-name">STORAGE + SEARCH</td>
-          <td class="l-tech">Postgres + pgvector</td>
-          <td class="l-why">Structured event log and semantic search over unstructured notes, in one database.</td>
+          <td class="l-name">TIMELINES</td>
+          <td class="l-tech">Python</td>
+          <td class="l-why">Per-order event ordering and open-delay detection. Built.</td>
+        </tr>
+        <tr>
+          <td class="l-name">STORAGE</td>
+          <td class="l-tech">&mdash;</td>
+          <td class="l-why">A durable event log. Not built yet.</td>
+        </tr>
+        <tr>
+          <td class="l-name">QUERY</td>
+          <td class="l-tech">&mdash;</td>
+          <td class="l-why">Natural language over the event log. Not built yet.</td>
         </tr>
       </table>
     </div>
@@ -382,40 +380,27 @@ stream.<span class="fn">query</span>(<span class="str">"why was order #4821 dela
     <p style="color:var(--muted); max-width:600px; margin-bottom:0.5rem;">Doesn't change across domains. The extraction rules and schema do — a factory floor today, a hospital ward log tomorrow, a construction site RFI tracker next.</p>
 
     <div class="pipeline">
-      <div class="pipe-step"><span class="pipe-num">01</span><span class="pipe-name">Ingestion</span><span class="pipe-desc">Concurrent intake, append-only write</span><span class="pipe-tech">Rust</span></div>
-      <div class="pipe-step"><span class="pipe-num">02</span><span class="pipe-name">Parsing</span><span class="pipe-desc">Normalise format, handle malformed data</span><span class="pipe-tech">C++ / FFI</span></div>
-      <div class="pipe-step"><span class="pipe-num">03</span><span class="pipe-name">Extraction</span><span class="pipe-desc">Unstructured text → structured JSON events</span><span class="pipe-tech">Python + LLM</span></div>
-      <div class="pipe-step"><span class="pipe-num">04</span><span class="pipe-name">Storage</span><span class="pipe-desc">Timestamped event log + semantic index</span><span class="pipe-tech">Postgres + pgvector</span></div>
-      <div class="pipe-step"><span class="pipe-num">05</span><span class="pipe-name">Detection</span><span class="pipe-desc">Anomaly and pattern recognition over the event stream</span><span class="pipe-tech">Python</span></div>
-      <div class="pipe-step"><span class="pipe-num">06</span><span class="pipe-name">Query</span><span class="pipe-desc">Natural language → structured answer</span><span class="pipe-tech">—</span></div>
+      <div class="pipe-step"><span class="pipe-num">01</span><span class="pipe-name">Parsing</span><span class="pipe-desc">Normalise format, handle malformed data</span><span class="pipe-tech">built</span></div>
+      <div class="pipe-step"><span class="pipe-num">02</span><span class="pipe-name">Extraction</span><span class="pipe-desc">Unstructured text &rarr; structured JSON events</span><span class="pipe-tech">built</span></div>
+      <div class="pipe-step"><span class="pipe-num">03</span><span class="pipe-name">Timelines</span><span class="pipe-desc">Per-order ordering, open-delay detection</span><span class="pipe-tech">built</span></div>
+      <div class="pipe-step"><span class="pipe-num">04</span><span class="pipe-name">Storage</span><span class="pipe-desc">Durable event log</span><span class="pipe-tech">not built</span></div>
+      <div class="pipe-step"><span class="pipe-num">05</span><span class="pipe-name">Query</span><span class="pipe-desc">Natural language &rarr; structured answer</span><span class="pipe-tech">not built</span></div>
     </div>
 
     <h3 style="font-size:1.3rem; margin-top:3rem; margin-bottom:0.8rem;">v0.1 extraction strategy</h3>
-    <p style="color:var(--muted); max-width:680px;">Start with rules: if a message contains <em style="color:var(--text);">delay, nahi aya, late, pending</em> — classify as a delay event. Captures roughly <strong style="color:var(--text);">60% of cases</strong> with zero ML overhead. Everything the rules miss, the LLM handles. Every run is tracked in MLflow so the rule layer and LLM layer improve independently over time.</p>
+    <p style="color:var(--muted); max-width:680px;">Start with rules: if a message contains <em style="color:var(--text);">delay, nahi aya, late, pending</em> — classify as a delay event. Everything the rules miss is emitted as <em style="color:var(--text);">unknown</em> for a later LLM pass. The rules match a keyword on most messages in the synthetic fixture, but that is a keyword-match rate, not accuracy &mdash; it measures whether a rule fired, not whether the label was correct. No labelled ground truth exists yet, so no accuracy figure is published.</p>
 
     <h3 style="font-size:1.3rem; margin-top:3rem; margin-bottom:0.8rem;">Current status</h3>
     <div class="status-grid">
-      <div class="status-item done"><span class="status-dot"></span>Core ingestion layer (Rust)</div>
+      <div class="status-item"><span class="status-dot"></span>Core ingestion layer</div>
       <div class="status-item done"><span class="status-dot"></span>WhatsApp export parser (Python v0.1)</div>
-      <div class="status-item"><span class="status-dot"></span>Excel parser (C++ via FFI)</div>
+      <div class="status-item done"><span class="status-dot"></span>Per-order timelines + open-delay detection</div>
+      <div class="status-item"><span class="status-dot"></span>Excel parser</div>
       <div class="status-item"><span class="status-dot"></span>PostgreSQL event store</div>
       <div class="status-item"><span class="status-dot"></span>Extraction pipeline (rule-based + LLM fallback)</div>
       <div class="status-item"><span class="status-dot"></span>Anomaly detection (statistical baseline)</div>
       <div class="status-item"><span class="status-dot"></span>Natural language query interface</div>
-      <div class="status-item"><span class="status-dot"></span>MLflow experiment tracking</div>
     </div>
-  </section>
-
-  <!-- ================= VISION ================= -->
-  <section id="vision">
-    <div class="eyebrow">Long-Term Vision</div>
-    <h2 style="font-size:clamp(1.8rem,3.5vw,2.6rem); margin-bottom:1.2rem;">A library today. A language eventually.</h2>
-    <div class="vision-arc">
-      <div class="vision-node now">Library<br><span style="font-family:var(--mono); font-weight:400; font-size:0.75rem; color:var(--muted);">— research phase, now</span></div>
-      <div class="vision-arrow">→</div>
-      <div class="vision-node next">Standalone Language<br><span style="font-family:var(--mono); font-weight:400; font-size:0.75rem;">— multi-year, ahead</span></div>
-    </div>
-    <p style="color:var(--muted); max-width:680px; font-size:1.02rem;">The long-term vision is a syncretic language — one that natively expresses the concepts this library currently stitches together across four languages. Designed for operational intelligence the way Julia was designed for scientific computing, or Rust for systems safety. That's a multi-year project. The library is where it starts — you need to know what you wish the language had, before you can design it. <strong style="color:var(--text);">Occuralog is the research phase.</strong></p>
   </section>
 
   <!-- ================= CONTRIBUTE ================= -->
@@ -439,7 +424,7 @@ stream.<span class="fn">query</span>(<span class="str">"why was order #4821 dela
       <div>
         <div class="eyebrow">Get In Touch</div>
         <h2 style="font-size:clamp(1.6rem,3vw,2.2rem); margin-bottom:0.5rem;">Reach out directly.</h2>
-        <p style="color:var(--muted);">Have a real problem this should solve, a format it should parse, or just want to talk about syncretic systems and language design? I'd love to hear from you.</p>
+        <p style="color:var(--muted);">Have a real problem this should solve, or a format it should parse? I'd love to hear from you.</p>
         <div class="contact-links">
           <a class="contact-link" href="mailto:kash.fatima7@gmail.com">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="m4 6 8 7 8-7"/></svg>
