@@ -132,6 +132,26 @@ def load_events(session_id: str) -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def save_events(session_id: str, events: list[dict]) -> None:
+    """Overwrite a session's events, e.g. after attribution resolution."""
+    directory = _session_dir(session_id)
+    if not (directory / "events.json").exists():
+        raise SessionNotFound(f"No session {session_id}")
+    (directory / "events.json").write_text(
+        json.dumps(events, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def update_meta(session_id: str, **fields) -> dict:
+    """Merge fields into a session's metadata."""
+    meta = get_meta(session_id)
+    meta.update(fields)
+    (_session_dir(session_id) / "meta.json").write_text(
+        json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    return meta
+
+
 def list_sessions() -> list[dict]:
     """All sessions, newest first."""
     root = data_dir()

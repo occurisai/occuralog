@@ -39,6 +39,26 @@ from __future__ import annotations
 DELAY_EVENT = "delivery_delay"
 DISPATCH_EVENT = "dispatch_confirmation"
 
+# Attribution provenance. An event is attributed to an order either because the
+# message stated the order number (explicit) or because a model inferred it
+# from thread context (inferred). The two are never combined into one field:
+# an inferred attribution is a guess, and a reader has to be able to see which
+# rows are guesses. See occuralog.resolve.
+ATTR_EXPLICIT = "explicit"
+ATTR_INFERRED = "inferred"
+ATTR_NONE = "unattributed"
+
+
+def attribution_of(event: dict) -> str:
+    """
+    An event's provenance, defaulting sensibly when resolve.annotate has not
+    been run — in that case every attributed event is explicit.
+    """
+    recorded = event.get("attribution")
+    if recorded in (ATTR_EXPLICIT, ATTR_INFERRED, ATTR_NONE):
+        return recorded
+    return ATTR_EXPLICIT if event.get("order_numbers") else ATTR_NONE
+
 
 def _sort_key(event: dict) -> tuple:
     """
@@ -52,16 +72,30 @@ def _sort_key(event: dict) -> tuple:
     return (timestamp is None, timestamp or "")
 
 
-def build_timeline(events: list[dict], order_no: str) -> list[dict]:
+def build_timeline(
+    events: list[dict], order_no: str, include_inferred: bool = False
+) -> list[dict]:
     """
     Every event attributed to `order_no`, oldest first.
 
-    Matching is on the parser's `order_numbers` list — an explicit order-number
-    match in the message text. Events that mention no order number are not
-    attributed to any order here.
+    By default this is explicit attribution only: the message stated the order
+    number. With include_inferred=True, model-inferred events are added as
+    well, and every returned row carries an `attribution` field so the two can
+    be told apart. Inferred rows are never merged into the explicit set
+    without the caller asking for them.
     """
     order_no = str(order_no)
-    matched = [e for e in events if order_no in (e.get("order_numbers") or [])]
+    matched = []
+    for event in events:
+        provenance = attribution_of(event)
+        if order_no in (event.get("order_numbers") or []):
+            matched.append({**event, "attribution": ATTR_EXPLICIT})
+        elif (
+            include_inferred
+            and provenance == ATTR_INFERRED
+            and order_no in (event.get("inferred_order_numbers") or [])
+        ):
+            matched.append({**event, "attribution": ATTR_INFERRED})
     return sorted(matched, key=_sort_key)
 
 
@@ -90,33 +124,45 @@ def has_open_delay(timeline: list[dict]) -> bool:
     return last_dispatch_index < last_delay_index
 
 
-def order_numbers(events: list[dict]) -> list[str]:
+def order_numbers(events: list[dict], include_inferred: bool = False) -> list[str]:
     """Every distinct order number appearing in the event stream, sorted."""
     found: set[str] = set()
     for event in events:
         found.update(event.get("order_numbers") or [])
+        if include_inferred and attribution_of(event) == ATTR_INFERRED:
+            found.update(event.get("inferred_order_numbers") or [])
     return sorted(found)
 
 
 def summarise_order(events: list[dict], order_no: str) -> dict:
     """
-    Headline facts for one order, derived from its timeline.
+    Headline facts for one order.
 
-    `last_activity` is the timestamp of the most recent attributed event, or
-    None when no event carries a parseable timestamp. It is never guessed.
+    `event_count` and `open_delay` are computed from explicitly attributed
+    events only, so their meaning never changes depending on whether a model
+    pass has run. The inferred figures sit beside them under their own names:
+    `inferred_event_count` and `open_delay_including_inferred`. Where those two
+    open_delay values disagree, the difference is visible rather than absorbed.
+
+    `last_activity` is the timestamp of the most recent explicitly attributed
+    event, or None when none carries a parseable timestamp. It is never guessed.
     """
-    timeline = build_timeline(events, order_no)
+    explicit = build_timeline(events, order_no)
+    combined = build_timeline(events, order_no, include_inferred=True)
+
     last_activity = None
-    for event in reversed(timeline):
+    for event in reversed(explicit):
         if event.get("timestamp"):
             last_activity = event["timestamp"]
             break
 
     return {
         "order_no": str(order_no),
-        "event_count": len(timeline),
+        "event_count": len(explicit),
+        "inferred_event_count": len(combined) - len(explicit),
         "last_activity": last_activity,
-        "open_delay": has_open_delay(timeline),
+        "open_delay": has_open_delay(explicit),
+        "open_delay_including_inferred": has_open_delay(combined),
     }
 
 
@@ -151,7 +197,14 @@ def list_orders(events: list[dict]) -> list[dict]:
 # always read back out of the timeline, never restated.
 # ---------------------------------------------------------------------------
 def build_citations(timeline: list[dict]) -> list[dict]:
-    """One citation per timeline row, numbered from 1."""
+    """
+    One citation per timeline row, numbered from 1.
+
+    Each citation carries its `attribution`, so a UI can mark a cited message
+    that was attached to this order by inference rather than by the message
+    saying so. A reader checking [3] can see whether [3] is even certainly
+    about this order.
+    """
     return [
         {
             "n": index,
@@ -160,6 +213,7 @@ def build_citations(timeline: list[dict]) -> list[dict]:
             "timestamp_raw": event.get("timestamp_raw"),
             "text": event.get("text"),
             "event_types": event.get("event_types") or [],
+            "attribution": attribution_of(event),
         }
         for index, event in enumerate(timeline, start=1)
     ]
@@ -175,17 +229,29 @@ def build_prompt_context(timeline: list[dict]) -> str:
     lines = []
     for index, event in enumerate(timeline, start=1):
         stamp = event.get("timestamp") or event.get("timestamp_raw") or "unknown time"
-        lines.append(f"[{index}] {stamp} — {event.get('sender')}: {event.get('text')}")
+        # Inferred rows are marked in the prompt too. A model answering over
+        # this context must be able to tell which lines are certainly about
+        # this order and which were attached to it by inference.
+        marker = " (inferred)" if attribution_of(event) == ATTR_INFERRED else ""
+        lines.append(
+            f"[{index}]{marker} {stamp} — {event.get('sender')}: {event.get('text')}"
+        )
     return "\n".join(lines)
 
 
-def order_detail(events: list[dict], order_no: str) -> dict:
+def order_detail(
+    events: list[dict], order_no: str, include_inferred: bool = False
+) -> dict:
     """
     Everything the UI needs for one order: its timeline, its citations, its
     prompt context, and its open-delay state.
+
+    With include_inferred=True the timeline also carries model-attributed
+    events, each tagged `attribution: "inferred"`.
     """
-    timeline = build_timeline(events, order_no)
+    timeline = build_timeline(events, order_no, include_inferred=include_inferred)
     summary = summarise_order(events, order_no)
+    summary["includes_inferred"] = include_inferred
     return {
         **summary,
         "timeline": timeline,

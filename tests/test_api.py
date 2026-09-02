@@ -131,7 +131,10 @@ class TestOrdersList:
         assert body["count"] > 0
 
         for order in body["orders"]:
-            assert set(order) == {"order_no", "event_count", "last_activity", "open_delay"}
+            assert set(order) == {
+                "order_no", "event_count", "last_activity", "open_delay",
+                "inferred_event_count", "open_delay_including_inferred",
+            }
             assert isinstance(order["open_delay"], bool)
             assert order["event_count"] > 0
 
@@ -172,6 +175,8 @@ class TestOrderDetail:
         assert set(body) == {
             "session_id", "order_no", "event_count", "last_activity",
             "open_delay", "timeline", "citations", "prompt_context",
+            "inferred_event_count", "open_delay_including_inferred",
+            "includes_inferred",
         }
         assert body["order_no"] == "3500"
         assert body["event_count"] == len(body["timeline"])
@@ -265,3 +270,108 @@ class TestSessionIsolation:
         body = client.get("/health").json()
         assert body["status"] == "healthy"
         assert body["service"] == "occuralog"
+
+
+# ---------------------------------------------------------------------------
+# Inferred attribution stays distinct from explicit
+# ---------------------------------------------------------------------------
+class TestAttributionSeparation:
+    """
+    An inferred attribution is a guess. These pin the rule that it can never
+    be merged into the explicit set without the caller asking.
+    """
+
+    @staticmethod
+    def _annotate(session_id, order_no="3500"):
+        """Attach a fabricated inferred attribution without calling a model."""
+        events = store.load_events(session_id)
+        target = None
+        for event in events:
+            if event.get("order_numbers"):
+                event["attribution"] = "explicit"
+                event["inferred_order_numbers"] = []
+                event["inference"] = None
+            elif target is None:
+                target = event
+                event["attribution"] = "inferred"
+                event["inferred_order_numbers"] = [order_no]
+                event["inference"] = {
+                    "resolved": True,
+                    "self_reported_confidence": 0.8,
+                    "candidates": [order_no],
+                    "model": "test",
+                }
+            else:
+                event["attribution"] = "unattributed"
+                event["inferred_order_numbers"] = []
+                event["inference"] = None
+        store.save_events(session_id, events)
+        return target
+
+    def test_inferred_events_are_excluded_by_default(self, client, session_id):
+        self._annotate(session_id)
+        body = client.get(f"/sessions/{session_id}/orders/3500").json()
+        assert body["includes_inferred"] is False
+        assert all(row["attribution"] == "explicit" for row in body["timeline"])
+
+    def test_inferred_events_appear_only_when_asked_for(self, client, session_id):
+        target = self._annotate(session_id)
+        plain = client.get(f"/sessions/{session_id}/orders/3500").json()
+        with_inf = client.get(
+            f"/sessions/{session_id}/orders/3500?include_inferred=true"
+        ).json()
+
+        assert len(with_inf["timeline"]) == len(plain["timeline"]) + 1
+        inferred = [r for r in with_inf["timeline"] if r["attribution"] == "inferred"]
+        assert len(inferred) == 1
+        assert inferred[0]["text"] == target["text"]
+
+    def test_every_timeline_row_declares_its_provenance(self, client, session_id):
+        self._annotate(session_id)
+        body = client.get(
+            f"/sessions/{session_id}/orders/3500?include_inferred=true"
+        ).json()
+        for row in body["timeline"]:
+            assert row["attribution"] in ("explicit", "inferred")
+
+    def test_citations_carry_provenance_too(self, client, session_id):
+        self._annotate(session_id)
+        body = client.get(
+            f"/sessions/{session_id}/orders/3500?include_inferred=true"
+        ).json()
+        assert len(body["citations"]) == len(body["timeline"])
+        for citation, row in zip(body["citations"], body["timeline"]):
+            assert citation["attribution"] == row["attribution"]
+
+    def test_prompt_context_marks_inferred_lines(self, client, session_id):
+        self._annotate(session_id)
+        body = client.get(
+            f"/sessions/{session_id}/orders/3500?include_inferred=true"
+        ).json()
+        lines = body["prompt_context"].splitlines()
+        marked = [l for l in lines if "(inferred)" in l]
+        assert len(marked) == 1, "an inferred line must be marked in the prompt"
+
+    def test_event_count_and_open_delay_stay_explicit_only(self, client, session_id):
+        """
+        These two keep their meaning whether or not a model pass has run. The
+        inferred figures sit beside them under their own names.
+        """
+        before = client.get(f"/sessions/{session_id}/orders").json()["orders"]
+        before_3500 = next(o for o in before if o["order_no"] == "3500")
+
+        self._annotate(session_id)
+        after = client.get(f"/sessions/{session_id}/orders").json()["orders"]
+        after_3500 = next(o for o in after if o["order_no"] == "3500")
+
+        assert after_3500["event_count"] == before_3500["event_count"]
+        assert after_3500["open_delay"] == before_3500["open_delay"]
+        assert after_3500["inferred_event_count"] == 1
+
+    def test_resolve_reports_503_when_the_model_is_unreachable(
+        self, client, session_id, monkeypatch
+    ):
+        monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:1")
+        response = client.post(f"/sessions/{session_id}/resolve")
+        assert response.status_code == 503
+        assert "Ollama" in response.json()["detail"]

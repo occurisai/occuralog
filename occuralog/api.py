@@ -25,11 +25,12 @@ from __future__ import annotations
 
 import os
 
-from fastapi import APIRouter, FastAPI, HTTPException, UploadFile, File
+from fastapi import APIRouter, FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 
 from occuralog import store
 from occuralog.store import EmptyExport, SessionNotFound
+from occuralog.resolve import OllamaUnavailable, annotate
 from occuralog.timeline import list_orders, order_detail, order_numbers
 
 # 25 MB. A WhatsApp text export of a busy group over a year is a few MB; well
@@ -135,22 +136,71 @@ def _events_or_404(session_id: str) -> list[dict]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.post("/sessions/{session_id}/resolve")
+def resolve_attributions(session_id: str) -> dict:
+    """
+    Run thread-context attribution over the session's unattributed messages.
+
+    Not part of ingest: a pass over a few hundred messages takes minutes, and
+    an upload that hangs for that long is worse than an explicit second step.
+    Inferred attributions are stored separately from explicit ones — see
+    occuralog.resolve.
+    """
+    events = _events_or_404(session_id)
+    try:
+        stats = annotate(events)
+    except OllamaUnavailable as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"Attribution needs a local Ollama model: {exc}. "
+                "Start Ollama, or leave the session with explicit attribution only."
+            ),
+        ) from exc
+
+    store.save_events(session_id, events)
+    return store.update_meta(session_id, attribution=stats)
+
+
 @router.get("/sessions/{session_id}/orders")
-def get_orders(session_id: str) -> dict:
+def get_orders(
+    session_id: str,
+    include_inferred: bool = Query(
+        False,
+        description=(
+            "Include model-inferred attributions in the timelines. Off by "
+            "default: an inferred attribution is a guess and is opt-in."
+        ),
+    ),
+) -> dict:
     """
     Every order in the session, most recent activity first.
 
-    Each entry is exactly timeline.summarise_order: order_no, event_count,
-    last_activity (null when no event carries a parseable timestamp — never
-    guessed), and open_delay.
+    Each entry carries event_count and open_delay computed from explicitly
+    attributed events only, so their meaning does not shift when a model pass
+    has run, alongside inferred_event_count and open_delay_including_inferred.
+    last_activity is null when no event carries a parseable timestamp — never
+    guessed.
     """
     events = _events_or_404(session_id)
     orders = list_orders(events)
-    return {"session_id": session_id, "count": len(orders), "orders": orders}
+    return {
+        "session_id": session_id,
+        "count": len(orders),
+        "include_inferred": include_inferred,
+        "orders": orders,
+    }
 
 
 @router.get("/sessions/{session_id}/orders/{order_no}")
-def get_order(session_id: str, order_no: str) -> dict:
+def get_order(
+    session_id: str,
+    order_no: str,
+    include_inferred: bool = Query(
+        False,
+        description="Include model-inferred attributions in the timeline.",
+    ),
+) -> dict:
     """
     One order's timeline, citations and prompt_context.
 
@@ -166,7 +216,7 @@ def get_order(session_id: str, order_no: str) -> dict:
             detail=f"Order {order_no} does not appear in session {session_id}.",
         )
 
-    detail = order_detail(events, order_no)
+    detail = order_detail(events, order_no, include_inferred=include_inferred)
     detail["session_id"] = session_id
     return detail
 
