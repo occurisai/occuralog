@@ -72,6 +72,7 @@ RULES = {
         "truck book", "loading", "nikla", "nikal gaya",
         "bhej diya", "send kar diya", "tracking",
         "truck chal pada", "container clear", "material aa gaya", "material aa gaye",
+        "unloading",
     ],
     "production_status": [
         "production resume", "production start", "production band",
@@ -96,13 +97,14 @@ RULES = {
     "design_change": [
         "drawing", "revision", "design change", "discrepancy",
         "change order", "variation order", "scope",
-        "update aayegi", "drawing mein",
+        "update aayegi", "drawing mein", "drawings",
     ],
     "vendor_event": [
         "vendor", "supplier", "price revise", "rate",
         "contract", "RFQ", "quotation", "Al-Kareem",
         "Hamza Steel", "Sindh Steel", "order diya",
         "naya order aaya", "order confirm hua", "order karo", "order de diya",
+        "vendors", "rates",
     ],
     "qc_inspection": [
         "QC", "inspection", "inspector", "passed", "failed",
@@ -173,15 +175,41 @@ def parse_timestamp(date_str: str, time_str: str) -> str | None:
 # Rule-based classifier
 # Returns a list — a message can match multiple event types
 # ---------------------------------------------------------------------------
+def _keyword_pattern(keyword: str) -> re.Pattern:
+    """
+    Compile one keyword to a word-boundary matcher.
+
+    Plain substring matching mistook keywords for fragments of longer words:
+    "cut" fired on "cutting", "late" on "plate" (in a steel shop, everywhere),
+    "NCR" on "increase", "rate" on "Generated". A word boundary is added only at an end
+    that is alphanumeric, so phrases ending in punctuation or an emoji — like
+    "dispatch ✅" — still match.
+
+    Word boundaries do not stem: "drawings" no longer matches the keyword
+    "drawing". Inflections that are genuinely wanted are listed explicitly in
+    RULES rather than inferred, so what matches stays readable.
+    """
+    escaped = re.escape(keyword)
+    prefix = r"\b" if keyword[:1].isalnum() else ""
+    suffix = r"\b" if keyword[-1:].isalnum() else ""
+    return re.compile(prefix + escaped + suffix, re.IGNORECASE)
+
+
+# Compiled once at import; RULES is static.
+KEYWORD_PATTERNS = {
+    event_type: [(kw, _keyword_pattern(kw)) for kw in keywords]
+    for event_type, keywords in RULES.items()
+}
+
+
 def classify(text: str) -> list[str]:
     if ATTACHMENT_PATTERN.match(text.strip()):
         return ["document_attachment"]
 
-    text_lower = text.lower()
     matched = []
-    for event_type, keywords in RULES.items():
-        for kw in keywords:
-            if kw.lower() in text_lower:
+    for event_type, patterns in KEYWORD_PATTERNS.items():
+        for _kw, pattern in patterns:
+            if pattern.search(text):
                 matched.append(event_type)
                 break
     return matched if matched else ["unknown"]

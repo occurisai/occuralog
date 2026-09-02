@@ -141,10 +141,17 @@ class TestOrdersList:
         assert stamps == sorted(stamps, reverse=True)
 
     def test_matches_the_fixture(self, client, session_id):
-        """30 orders, 6 with an open delay, after the accident keyword fix."""
+        """
+        30 orders, 4 with an open delay.
+
+        Was 6 before word-boundary matching landed. Orders 4200 and 4600 were
+        flagged only because the keyword "late" matched inside "plate", which
+        appears constantly in a steel shop. Both lost the flag when that false
+        positive went. See test_word_boundary_matching in test_parser_rules.py.
+        """
         orders = client.get(f"/sessions/{session_id}/orders").json()["orders"]
         assert len(orders) == 30
-        assert sum(1 for o in orders if o["open_delay"]) == 6
+        assert sum(1 for o in orders if o["open_delay"]) == 4
 
     def test_order_5100_is_not_flagged(self, client, session_id):
         """The accident regression, asserted through the API this time."""
