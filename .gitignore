@@ -3,3 +3,9 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+
+# secrets — never commit
+.env
+.env.*
+!.env.example
+data/
