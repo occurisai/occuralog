@@ -9,11 +9,24 @@ messages; the other 149 are replies, acknowledgements and follow-ups that a
 human reads in context ("aa gaya bhai. unloading ho rahi hai" is obviously
 about whatever order was just discussed).
 
-This module asks a local model which order such a message refers to, given the
-messages immediately before it.
+Attribution happens in two steps, split this way on measurement:
+
+    PROPOSE   a heuristic picks the most recently discussed order.
+    DECIDE    a local model says whether the message is about that order at
+              all, or is general chatter belonging to no order.
+
+An earlier version asked the model to choose the order itself. On the fixture,
+125 of its 133 choices (94%) were identical to the heuristic below, and on
+inspection most of the 8 disagreements were worse — it reached one order too
+far back. What the model was actually contributing was the 16 refusals:
+greetings, holiday notices and general announcements that the heuristic alone
+would have misattributed. So the model now does only that job.
+
+This is faster, deterministic in its proposal, and the part that is guessed is
+narrowed to a yes/no.
 
 Two rules govern the output, and both exist because an inferred attribution is
-a guess:
+still a guess:
 
 1. Inferred attributions are never written into `order_numbers`. They go in
    `inferred_order_numbers`, and every event carries an `attribution` field of
@@ -22,9 +35,10 @@ a guess:
 
 2. The model's own confidence is recorded as `self_reported_confidence` and is
    NOT a calibrated probability. An 8B model asked how sure it is produces a
-   number that correlates only loosely with being right. It is stored so a
-   reader can sort and spot-check, not so a threshold can be trusted. The
-   candidate list and the context window are stored alongside it so any
+   number that correlates only loosely with being right — across a full pass it
+   returned essentially three distinct values and never expressed real doubt.
+   It is stored so a reader can sort and spot-check, not so a threshold can be
+   trusted. The proposal and context window are stored alongside it so any
    attribution can be re-examined by hand.
 
 Runs against Ollama locally, so a pass costs nothing.
@@ -43,9 +57,9 @@ import httpx
 # short enough that the order under discussion has not changed.
 CONTEXT_WINDOW = 8
 
-# Only orders mentioned within this many messages before the target are offered
-# as candidates. Attribution to an order last discussed months earlier is
-# almost always wrong, and constraining the choice keeps the answer checkable.
+# The heuristic looks back at most this far for an explicitly mentioned order.
+# Beyond it, a message is treated as belonging to no current thread rather than
+# being attached to an order last discussed months earlier.
 CANDIDATE_WINDOW = 12
 
 DEFAULT_TIMEOUT = 120.0
@@ -54,19 +68,30 @@ ATTRIBUTION_EXPLICIT = "explicit"
 ATTRIBUTION_INFERRED = "inferred"
 ATTRIBUTION_NONE = "unattributed"
 
+METHOD = "heuristic_proposal_llm_gate"
+
 SYSTEM_PROMPT = (
-    "You resolve which order a WhatsApp message from a steel fabrication "
-    "operations group refers to.\n"
-    "You are given earlier messages, each tagged with its order number when it "
-    "states one, then a target message that does not state one.\n"
-    "Decide which order the target message is about, using the conversation "
-    "flow.\n"
-    "You must answer with JSON only: "
-    '{"order": "<order number or null>", "confidence": <0.0-1.0>, '
-    '"reason": "<one short sentence>"}\n'
-    "Choose only from the candidate order numbers given. If the message is "
-    "general chatter, a greeting, or about no particular order, answer with "
-    "order null. Do not invent an order number."
+    "You judge whether a WhatsApp message from a steel fabrication operations "
+    "group belongs to the ongoing conversation about a particular order.\n"
+    "You are given earlier messages for context, a proposed order number (the "
+    "order most recently under discussion), and a target message.\n"
+    "\n"
+    "The question is NOT whether the message mentions the order number. Almost "
+    "none of them do. The question is whether it continues that thread.\n"
+    "\n"
+    "Answer yes if it is any part of that conversation: a reply, an "
+    "acknowledgement, a date or time, a question about progress, an "
+    "instruction, or a status update that follows on from what was just being "
+    "discussed.\n"
+    "\n"
+    "Answer no only when the message concerns the whole factory rather than "
+    "one order — a greeting, a holiday or shutdown notice, a utility or power "
+    "outage, staffing news, a safety announcement — or when it clearly starts "
+    "a different subject.\n"
+    "\n"
+    "Answer with JSON only: "
+    '{"about_this_order": true|false, "confidence": <0.0-1.0>, '
+    '"reason": "<one short sentence>"}'
 )
 
 
@@ -81,15 +106,18 @@ def ollama_config() -> dict:
     }
 
 
-def _candidates(events: list[dict], index: int) -> list[str]:
-    """Order numbers explicitly mentioned shortly before this message."""
+def propose_order(events: list[dict], index: int) -> str | None:
+    """
+    The heuristic: the most recent explicitly mentioned order, within
+    CANDIDATE_WINDOW messages. Deterministic, and on the fixture it reproduces
+    94% of what a model chose when asked to pick the order itself.
+    """
     start = max(0, index - CANDIDATE_WINDOW)
-    seen: list[str] = []
-    for event in events[start:index]:
-        for order_no in event.get("order_numbers") or []:
-            if order_no not in seen:
-                seen.append(order_no)
-    return seen
+    for event in reversed(events[start:index]):
+        explicit = event.get("order_numbers") or []
+        if explicit:
+            return explicit[0]
+    return None
 
 
 def _context_lines(events: list[dict], index: int) -> list[str]:
@@ -102,14 +130,14 @@ def _context_lines(events: list[dict], index: int) -> list[str]:
     return lines
 
 
-def _build_prompt(events: list[dict], index: int, candidates: list[str]) -> str:
+def _build_prompt(events: list[dict], index: int, proposed: str) -> str:
     target = events[index]
     context = "\n".join(_context_lines(events, index)) or "(no earlier messages)"
     return (
         f"Earlier messages:\n{context}\n\n"
-        f"Candidate order numbers: {', '.join(candidates)}\n\n"
+        f"Proposed order: {proposed}\n\n"
         f"Target message from {target.get('sender')}:\n{target.get('text')}\n\n"
-        "Which order is the target message about?"
+        f"Is the target message about order {proposed}?"
     )
 
 
@@ -140,32 +168,27 @@ def _ask(prompt: str, config: dict) -> dict:
     try:
         return json.loads(content)
     except json.JSONDecodeError:
-        # The model ignored the JSON instruction. Salvage the first object if
-        # there is one; otherwise treat it as no answer rather than guessing.
         match = re.search(r"\{.*\}", content, re.S)
         if match:
             try:
                 return json.loads(match.group(0))
             except json.JSONDecodeError:
                 pass
-        return {"order": None, "confidence": 0.0, "reason": "model did not return JSON"}
+        # An unparseable answer is a refusal, not an acceptance. Defaulting the
+        # other way would attach messages to orders on the strength of noise.
+        return {
+            "about_this_order": False,
+            "confidence": 0.0,
+            "reason": "model did not return JSON",
+        }
 
 
-def _coerce(answer: dict, candidates: list[str]) -> tuple[str | None, float, str]:
-    """
-    Accept the model's answer only if it named a candidate.
-
-    A model that invents an order number, or names one that was not offered, is
-    discarded rather than trusted — that is the failure this whole module has
-    to avoid.
-    """
-    raw = answer.get("order")
-    order_no = None
-    if raw is not None:
-        text = str(raw).strip()
-        digits = re.search(r"\d{3,5}", text)
-        if digits and digits.group(0) in candidates:
-            order_no = digits.group(0)
+def _coerce(answer: dict) -> tuple[bool, float, str]:
+    raw = answer.get("about_this_order")
+    if isinstance(raw, str):
+        accepted = raw.strip().lower() in ("true", "yes", "y", "1")
+    else:
+        accepted = bool(raw)
 
     try:
         confidence = float(answer.get("confidence", 0.0))
@@ -173,63 +196,61 @@ def _coerce(answer: dict, candidates: list[str]) -> tuple[str | None, float, str
         confidence = 0.0
     confidence = max(0.0, min(1.0, confidence))
 
-    reason = str(answer.get("reason") or "")[:300]
-    return order_no, confidence, reason
+    return accepted, confidence, str(answer.get("reason") or "")[:300]
 
 
 def resolve_event(events: list[dict], index: int, config: dict) -> dict:
     """Resolve one unattributed message. Returns the fields to attach to it."""
-    candidates = _candidates(events, index)
-    if not candidates:
+    proposed = propose_order(events, index)
+
+    if proposed is None:
         return {
             "attribution": ATTRIBUTION_NONE,
             "inferred_order_numbers": [],
             "inference": {
                 "resolved": False,
-                "reason": "no candidate orders were mentioned nearby",
-                "candidates": [],
+                "method": METHOD,
+                "proposed_order": None,
+                "reason": "no order was mentioned in the preceding messages",
             },
         }
 
-    answer = _ask(_build_prompt(events, index, candidates), config)
-    order_no, confidence, reason = _coerce(answer, candidates)
+    answer = _ask(_build_prompt(events, index, proposed), config)
+    accepted, confidence, reason = _coerce(answer)
 
-    if order_no is None:
+    inference = {
+        "resolved": accepted,
+        "method": METHOD,
+        "proposed_order": proposed,
+        "reason": reason,
+        # Self-reported by the model. Not calibrated; see module docstring.
+        "self_reported_confidence": confidence,
+        "model": config["model"],
+        "provider": "ollama",
+        "context_window": CONTEXT_WINDOW,
+    }
+
+    if not accepted:
         return {
             "attribution": ATTRIBUTION_NONE,
             "inferred_order_numbers": [],
-            "inference": {
-                "resolved": False,
-                "reason": reason or "model declined to attribute",
-                "candidates": candidates,
-                "self_reported_confidence": confidence,
-                "model": config["model"],
-                "provider": "ollama",
-            },
+            "inference": inference,
         }
 
     return {
         "attribution": ATTRIBUTION_INFERRED,
-        "inferred_order_numbers": [order_no],
-        "inference": {
-            "resolved": True,
-            "reason": reason,
-            "candidates": candidates,
-            # Self-reported by the model. Not calibrated; see module docstring.
-            "self_reported_confidence": confidence,
-            "model": config["model"],
-            "provider": "ollama",
-            "context_window": CONTEXT_WINDOW,
-        },
+        "inferred_order_numbers": [proposed],
+        "inference": inference,
     }
 
 
-def annotate(events: list[dict], max_workers: int = 4, progress=None) -> dict:
+def annotate(events: list[dict], max_workers: int = 6, progress=None) -> dict:
     """
     Attach attribution fields to every event, in place.
 
     Messages that state an order number are marked "explicit" and are never
-    sent to the model. Everything else is resolved against its thread context.
+    sent to the model. Everything else gets a heuristic proposal, which the
+    model then accepts or rejects.
 
     Returns a stats dict. Raises OllamaUnavailable if the model cannot be
     reached — a pass that silently attributed nothing would be worse than a
@@ -257,13 +278,20 @@ def annotate(events: list[dict], max_workers: int = 4, progress=None) -> dict:
             if progress:
                 progress(done, len(pending))
 
-    inferred = sum(1 for e in events if e.get("attribution") == ATTRIBUTION_INFERRED)
+    rejected = sum(
+        1
+        for e in events
+        if e.get("attribution") == ATTRIBUTION_NONE
+        and (e.get("inference") or {}).get("proposed_order")
+    )
     return {
         "total_events": len(events),
         "explicit": sum(1 for e in events if e.get("attribution") == ATTRIBUTION_EXPLICIT),
-        "inferred": inferred,
+        "inferred": sum(1 for e in events if e.get("attribution") == ATTRIBUTION_INFERRED),
         "unattributed": sum(1 for e in events if e.get("attribution") == ATTRIBUTION_NONE),
         "considered": len(pending),
+        "proposals_rejected_by_model": rejected,
+        "method": METHOD,
         "model": config["model"],
         "provider": "ollama",
     }
