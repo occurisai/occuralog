@@ -1,0 +1,160 @@
+/* occuralog — static demo site.
+   Mobile first: everything below is written for a phone, with the only
+   breakpoint widening the layout for larger screens. The buyer opens this
+   inside WhatsApp's in-app browser. */
+
+:root {
+  --accent:  #5B2E9D;
+  --deep:    #33196B;
+  --ink:     #1A1524;
+  --paper:   #FBFAFC;
+  --surface: #F4F1F9;
+  --alert:   #9E2B24;   /* open-delay flag only. Nothing else. */
+
+  --muted: #5F5A6B;
+  --line: #E6E1EF;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+}
+
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+
+section { padding: 48px 0; }
+section + section { border-top: 1px solid var(--line); }
+
+h1, h2, h3 { color: var(--deep); line-height: 1.2; margin: 0 0 12px; }
+h1 { font-size: 2rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1rem; }
+p { margin: 0 0 14px; }
+a { color: var(--accent); }
+
+.lede { font-size: 1.08rem; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+
+/* ---------- hero ---------- */
+.hero { padding: 56px 0 40px; }
+.hero h1 { font-size: 2.1rem; }
+.hero .story { font-size: 1.05rem; color: var(--ink); }
+.hero .story strong { color: var(--deep); }
+
+.buttons { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+.btn {
+  display: block; text-align: center; text-decoration: none;
+  padding: 13px 18px; border-radius: var(--radius); font-weight: 700;
+  font-size: 0.95rem;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--deep); }
+.btn-secondary { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+.btn-secondary:hover { background: var(--surface); }
+
+/* ---------- demo ---------- */
+.demo { background: var(--surface); }
+
+.stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; padding: 0; list-style: none; }
+.stats li {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 10px 14px; flex: 1 1 90px;
+}
+.stats b { display: block; color: var(--deep); font-size: 1.3rem; }
+.stats span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+
+label.picker { display: block; font-size: 0.78rem; text-transform: uppercase;
+               letter-spacing: 0.07em; color: var(--muted); margin-bottom: 6px; }
+
+select {
+  width: 100%; padding: 12px 14px; font-size: 1rem; font-family: inherit;
+  color: var(--ink); background: #fff;
+  border: 1.5px solid var(--accent); border-radius: var(--radius);
+}
+select:focus { outline: 3px solid rgba(91, 46, 157, 0.25); outline-offset: 1px; }
+
+#order-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0 4px; }
+.meta { font-size: 0.82rem; color: var(--muted); }
+.flag {
+  background: var(--alert); color: #fff; font-size: 0.7rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 4px 9px; border-radius: 999px;
+}
+
+.rows { list-style: none; margin: 12px 0 0; padding: 0; }
+.row {
+  background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: var(--radius); padding: 13px 15px; margin-bottom: 10px;
+}
+.row-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 5px; }
+.marker { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 0.75rem; font-weight: 700; color: var(--accent); }
+.sender { font-weight: 700; font-size: 0.92rem; }
+.time { font-size: 0.76rem; color: var(--muted); }
+.text { margin: 0; font-size: 0.95rem; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag {
+  font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.05em;
+  font-weight: 700; color: var(--deep); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px;
+}
+
+.empty { color: var(--muted); font-size: 0.9rem; }
+.error {
+  background: #fff; border: 1.5px solid var(--alert); border-radius: var(--radius);
+  padding: 14px 16px; color: var(--alert);
+}
+.error p { margin: 6px 0 0; font-size: 0.86rem; }
+
+.synthetic {
+  margin-top: 18px; font-size: 0.8rem; color: var(--muted);
+  background: #fff; border: 1px dashed var(--line);
+  border-radius: var(--radius); padding: 11px 14px;
+}
+
+/* ---------- steps ---------- */
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.steps li {
+  counter-increment: step; position: relative; padding-left: 38px; margin-bottom: 14px;
+}
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: -1px;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  font-size: 0.8rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ---------- doors ---------- */
+.doors { display: flex; flex-direction: column; gap: 14px; }
+.door {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px;
+}
+.door h3 { margin-bottom: 6px; }
+.door p { font-size: 0.9rem; color: var(--muted); }
+
+/* ---------- footer ---------- */
+footer { border-top: 1px solid var(--line); padding: 26px 0 40px; font-size: 0.86rem; }
+footer nav { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 8px; }
+
+/* ---------- wider screens ---------- */
+@media (min-width: 720px) {
+  .hero { padding: 76px 0 56px; }
+  .hero h1 { font-size: 2.8rem; }
+  .buttons { flex-direction: row; }
+  .btn { min-width: 190px; }
+  section { padding: 60px 0; }
+  .doors { flex-direction: row; }
+  .door { flex: 1; }
+}

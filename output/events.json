@@ -1,24 +1,28 @@
 {
   "metadata": {
-    "source_file": "tests\\fixtures\\manufacturing_whatsapp_sample.txt",
+    "source": "tests/fixtures/manufacturing_whatsapp_sample.txt",
+    "synthetic": true,
+    "note": "Synthetic dataset. Not real messages from a real company.",
     "parser_version": "0.1.0",
     "stats": {
       "total_messages": 192,
-      "classified": 131,
-      "unknown": 61,
-      "classification_rate": 68.2,
+      "classified": 135,
+      "unknown": 57,
+      "unknown_flagged_for_llm_review": 22,
+      "unknown_possibly_rule_classifiable": 35,
+      "classification_rate": 70.3,
       "event_type_counts": {
-        "unknown": 61,
-        "production_status": 34,
+        "unknown": 57,
+        "production_status": 38,
         "vendor_event": 27,
         "dispatch_confirmation": 26,
-        "delivery_delay": 14,
         "qc_inspection": 14,
         "design_change": 12,
         "payment_event": 12,
-        "quality_rejection": 9,
-        "safety_incident": 8,
+        "delivery_delay": 11,
         "material_shortage": 7,
+        "quality_rejection": 7,
+        "safety_incident": 6,
         "document_attachment": 3
       }
     }
@@ -36,6 +40,7 @@
         "3201"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -48,6 +53,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -60,6 +66,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -72,6 +79,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -87,6 +95,7 @@
         "3201"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -99,6 +108,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -111,6 +121,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -123,6 +134,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -135,6 +147,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -143,13 +156,13 @@
       "sender": "Zubair Khan",
       "text": "order 3310 — cutting complete. welding start ho gayi hai",
       "event_types": [
-        "production_status",
-        "safety_incident"
+        "production_status"
       ],
       "order_numbers": [
         "3310"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -162,6 +175,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -174,6 +188,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -187,6 +202,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -199,6 +215,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -211,6 +228,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -227,6 +245,7 @@
         "3310"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -235,11 +254,11 @@
       "sender": "Tariq Usman",
       "text": "vendor Hamza Steel ne price revise kiya hai. 15% increase. koi alternative hai?",
       "event_types": [
-        "quality_rejection",
         "vendor_event"
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -252,6 +271,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -260,11 +280,11 @@
       "sender": "Farhan Malik",
       "text": "Al-Kareem wale 8% increase kar rahe hain. Hamza se better hai",
       "event_types": [
-        "quality_rejection",
         "vendor_event"
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -279,6 +299,7 @@
         "3340"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -293,6 +314,7 @@
         "3340"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -305,6 +327,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -317,6 +340,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -329,6 +353,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -341,6 +366,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -354,6 +380,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -368,6 +395,7 @@
         "3401"
       ],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -380,6 +408,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -392,6 +421,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -404,6 +434,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -416,6 +447,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -428,6 +460,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -442,6 +475,7 @@
         "3401"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -455,6 +489,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -467,6 +502,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -481,6 +517,7 @@
         "3500"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -493,6 +530,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -505,6 +543,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -517,6 +556,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -529,6 +569,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -537,13 +578,13 @@
       "sender": "Ahmed Raza",
       "text": "order 3500 — material aa gaya. cutting start ho gayi",
       "event_types": [
-        "dispatch_confirmation",
-        "safety_incident"
+        "dispatch_confirmation"
       ],
       "order_numbers": [
         "3500"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -558,6 +599,7 @@
         "3500"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -572,6 +614,7 @@
         "3500"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -585,6 +628,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -597,6 +641,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -611,6 +656,7 @@
         "3500"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -624,6 +670,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -637,6 +684,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -649,6 +697,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -663,6 +712,7 @@
         "3500"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -675,6 +725,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -687,6 +738,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -699,6 +751,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -711,6 +764,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -725,6 +779,7 @@
         "3601"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -737,6 +792,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -749,6 +805,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -761,6 +818,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -773,6 +831,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -787,6 +846,7 @@
         "3650"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -799,6 +859,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -811,6 +872,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -823,6 +885,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -835,6 +898,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -847,6 +911,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -859,6 +924,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -871,6 +937,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -883,6 +950,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -897,6 +965,7 @@
         "3710"
       ],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -909,6 +978,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -917,10 +987,11 @@
       "sender": "Zubair Khan",
       "text": "gas aa gaya. production normal",
       "event_types": [
-        "unknown"
+        "production_status"
       ],
       "order_numbers": [],
-      "classified": false,
+      "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -933,6 +1004,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -945,6 +1017,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -959,6 +1032,7 @@
         "3801"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -974,6 +1048,7 @@
         "3801"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -986,6 +1061,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -998,6 +1074,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1010,6 +1087,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1022,6 +1100,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1034,6 +1113,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1048,6 +1128,7 @@
         "3850"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1060,6 +1141,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1073,6 +1155,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1085,6 +1168,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1099,6 +1183,7 @@
         "3901"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1111,6 +1196,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -1124,6 +1210,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1136,6 +1223,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1148,6 +1236,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1162,6 +1251,7 @@
         "3950"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1174,6 +1264,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1186,6 +1277,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1198,6 +1290,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1213,6 +1306,7 @@
         "4001"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1225,6 +1319,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -1237,6 +1332,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1249,6 +1345,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1261,6 +1358,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1273,6 +1371,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1285,6 +1384,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1297,6 +1397,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -1305,10 +1406,11 @@
       "sender": "Ahmed Raza",
       "text": "bijli aa gayi",
       "event_types": [
-        "unknown"
+        "production_status"
       ],
       "order_numbers": [],
-      "classified": false,
+      "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1321,6 +1423,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1335,6 +1438,7 @@
         "4101"
       ],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1347,6 +1451,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -1359,6 +1464,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1371,6 +1477,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1383,6 +1490,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1395,6 +1503,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1403,7 +1512,6 @@
       "sender": "Farhan Malik",
       "text": "order 4200 — Hamza Steel ne bola raw material ki shortage hai market mein. MS plate nahi mil rahi",
       "event_types": [
-        "delivery_delay",
         "material_shortage",
         "vendor_event"
       ],
@@ -1411,6 +1519,7 @@
         "4200"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1423,6 +1532,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1435,6 +1545,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1447,6 +1558,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1461,6 +1573,7 @@
         "4300"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1473,6 +1586,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1485,6 +1599,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1497,6 +1612,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1511,6 +1627,7 @@
         "4400"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1524,6 +1641,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1536,6 +1654,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1548,6 +1667,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1562,6 +1682,7 @@
         "4400"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1576,6 +1697,7 @@
         "4500"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1588,6 +1710,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1600,6 +1723,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -1612,6 +1736,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1624,6 +1749,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -1632,13 +1758,13 @@
       "sender": "Farhan Malik",
       "text": "order 4600 — vendor ne bataya port pe container hold ho gaya hai customs mein. imported plates hain",
       "event_types": [
-        "delivery_delay",
         "vendor_event"
       ],
       "order_numbers": [
         "4600"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1651,6 +1777,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1663,6 +1790,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1675,6 +1803,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1687,6 +1816,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1701,6 +1831,7 @@
         "4700"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1713,6 +1844,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1725,6 +1857,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1737,6 +1870,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1752,6 +1886,7 @@
         "4821"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1764,6 +1899,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1776,6 +1912,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1788,6 +1925,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -1800,6 +1938,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1814,6 +1953,7 @@
         "4821"
       ],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1826,6 +1966,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1839,6 +1980,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1847,10 +1989,11 @@
       "sender": "Tariq Usman",
       "text": "sab log please note karo — December 20 se January 5 tak winter shutdown. orders accordingly plan karo",
       "event_types": [
-        "unknown"
+        "production_status"
       ],
       "order_numbers": [],
-      "classified": false,
+      "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1865,6 +2008,7 @@
         "4900"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1880,6 +2024,7 @@
         "4910"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1892,6 +2037,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1907,6 +2053,7 @@
         "4910"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1919,6 +2066,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1931,6 +2079,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -1943,6 +2092,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1955,6 +2105,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1963,10 +2114,11 @@
       "sender": "Zubair Khan",
       "text": "walaikumsalam. welding team puri aa gayi hai",
       "event_types": [
-        "unknown"
+        "production_status"
       ],
       "order_numbers": [],
-      "classified": false,
+      "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1982,6 +2134,7 @@
         "5001"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -1994,6 +2147,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2006,6 +2160,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2019,6 +2174,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2031,6 +2187,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2039,13 +2196,13 @@
       "sender": "Ahmed Raza",
       "text": "order 5100 — floor pe ek accident ho gaya. chhoti injury hai. Nadeem ka haath cut gaya",
       "event_types": [
-        "delivery_delay",
         "safety_incident"
       ],
       "order_numbers": [
         "5100"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2058,6 +2215,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -2070,6 +2228,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2082,6 +2241,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2094,6 +2254,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2106,6 +2267,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2120,6 +2282,7 @@
         "5200"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2132,6 +2295,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2144,6 +2308,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -2156,6 +2321,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2170,6 +2336,7 @@
         "5350"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2182,6 +2349,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2194,6 +2362,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2206,6 +2375,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2218,6 +2388,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -2233,6 +2404,7 @@
         "5500"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2247,6 +2419,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2260,6 +2433,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2272,6 +2446,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2284,6 +2459,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2299,6 +2475,7 @@
         "5600"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2311,6 +2488,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2323,6 +2501,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2335,6 +2514,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2348,6 +2528,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2361,6 +2542,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2373,6 +2555,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2385,6 +2568,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": true,
       "source": "whatsapp_export"
     },
     {
@@ -2399,6 +2583,7 @@
         "5700"
       ],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2411,6 +2596,7 @@
       ],
       "order_numbers": [],
       "classified": true,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2423,6 +2609,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2435,6 +2622,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     },
     {
@@ -2447,6 +2635,7 @@
       ],
       "order_numbers": [],
       "classified": false,
+      "needs_llm_review": false,
       "source": "whatsapp_export"
     }
   ]
