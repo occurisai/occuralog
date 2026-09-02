@@ -30,6 +30,7 @@ from occuralog.timeline import (
 
 ROOT = Path(__file__).resolve().parent.parent
 EVENTS_JSON = ROOT / "assets" / "events.json"
+EVENTS_JS = ROOT / "assets" / "events.js"
 DEMO_JS = ROOT / "assets" / "demo.js"
 
 NODE = shutil.which("node")
@@ -143,6 +144,18 @@ class TestParity:
         assert payload["metadata"]["synthetic"] is True, (
             "events.json must declare that it is synthetic; the page says so on that basis"
         )
+
+    def test_events_js_carries_the_same_payload_as_events_json(self):
+        """
+        The page prefers events.js because fetch() is blocked from file://.
+        If the two drift, the site shows different data depending on how it
+        was opened.
+        """
+        assert EVENTS_JS.exists(), "assets/events.js missing; run tools_generate_assets.py"
+        text = EVENTS_JS.read_text(encoding="utf-8")
+        start = text.index("window.OCCURALOG_EVENTS = ") + len("window.OCCURALOG_EVENTS = ")
+        payload = json.loads(text[start:].rstrip().rstrip(";"))
+        assert payload == json.loads(EVENTS_JSON.read_text(encoding="utf-8"))
 
     def test_events_json_is_current_with_the_parser(self, events):
         """

@@ -317,17 +317,41 @@ if (typeof document !== 'undefined') {
   });
 }
 
+function start(payload) {
+  var events = (payload && payload.events) || [];
+  if (!events.length) throw new Error('the demo data contained no events');
+  populate(events);
+}
+
 function boot() {
+  // assets/events.js assigns this. Browsers block fetch() from file:// origins,
+  // so relying on fetch alone breaks the page whenever it is opened from disk
+  // rather than served — which is exactly what happens with a cloned repo, or
+  // a copy on a USB stick when the venue wifi fails.
+  if (typeof window !== 'undefined' && window.OCCURALOG_EVENTS) {
+    try {
+      start(window.OCCURALOG_EVENTS);
+    } catch (err) {
+      failLoudly(err.message || String(err));
+    }
+    return;
+  }
+
+  if (location.protocol === 'file:') {
+    failLoudly(
+      'Open this page over HTTP rather than from disk, or make sure ' +
+      'assets/events.js is present next to index.html. Browsers block ' +
+      'loading data files directly from the filesystem.'
+    );
+    return;
+  }
+
   fetch('assets/events.json')
     .then(function (res) {
       if (!res.ok) throw new Error('events.json returned HTTP ' + res.status);
       return res.json();
     })
-    .then(function (payload) {
-      var events = payload.events || [];
-      if (!events.length) throw new Error('events.json contained no events');
-      populate(events);
-    })
+    .then(start)
     .catch(function (err) {
       // No sample fallback. If the data does not load, the page says so.
       failLoudly(err.message || String(err));
