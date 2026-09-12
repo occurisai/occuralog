@@ -33,8 +33,10 @@
   <a class="nav-mark" href="#top"><span class="dot"></span>Occuralog</a>
   <div class="nav-links">
     <a href="#demo">Demo</a>
-    <a href="#how">How it works</a>
+    <a href="#what">What it is</a>
+    <a href="#architecture">Architecture</a>
     <a href="#status">Status</a>
+    <a href="#contribute">Contribute</a>
     <a href="https://github.com/kashaffatimajaffrey-design/occuralog">GitHub</a>
   </div>
 </nav>
@@ -47,22 +49,21 @@
 
     <p class="story">
       Structural components were due Tuesday. It is Thursday and the client is on the phone.
-      To answer, the manager calls the floor supervisor, scrolls back through a WhatsApp group
-      for a message about a material shortage, opens an Excel sheet to find the vendor, and
-      calls the vendor. <strong>Four hours later the answer is: the truck broke down, and
-      nobody told anyone.</strong>
-    </p>
-
-    <p class="story">
-      The answer was in the group chat the whole time. It was just spread across two months of
-      messages with no way to pull one order's story out of them. Occuralog does that — point it
-      at a WhatsApp export and it assembles the timeline for any order number, and flags the
-      orders where a delay was never followed by a dispatch.
+      The answer is in the WhatsApp group — spread across two months of messages, with no way
+      to pull one order's story out of them. <strong>Occuralog does that:</strong> point it at a
+      WhatsApp export and it assembles the timeline for any order number, and flags the orders
+      where a delay was never followed by a dispatch.
     </p>
 
     <div class="buttons">
       <a class="btn btn-primary" href="#demo">Try the demo</a>
       <a class="btn btn-secondary" href="https://github.com/kashaffatimajaffrey-design/occuralog">View on GitHub</a>
+    </div>
+
+    <div class="hero-meta">
+      <span><b>Python</b>one library, in process</span>
+      <span><b>v0.1</b>parser + timelines, tested</span>
+      <span><b>MIT</b>licensed, open</span>
     </div>
   </div>
 </header>
@@ -103,10 +104,147 @@
   </div>
 </section>
 
-<!-- ========================= HOW IT WORKS ======================== -->
-<section id="how">
+<!-- =========================== PROBLEM =========================== -->
+<section id="problem">
   <div class="wrap">
-    <h2>How it works</h2>
+    <div class="eyebrow">The Problem</div>
+    <p class="problem-story">A mid-size steel fabrication company. Structural components were due Tuesday. It is Thursday. The client is calling.</p>
+    <div class="chain">
+      <div class="chain-step">Call the production floor supervisor.</div>
+      <div class="chain-step">Check a WhatsApp message from two days ago about a material shortage.</div>
+      <div class="chain-step">Open an Excel sheet to find which vendor supplies the raw steel.</div>
+      <div class="chain-step">Call that vendor.</div>
+      <div class="chain-step">Discover the vendor's truck broke down — and nobody told anyone.</div>
+    </div>
+    <div class="chain-result">→ That chain took four hours. The answer was a broken truck.</div>
+    <p class="problem-close">
+      This happens every day across thousands of companies in Pakistan, India, Bangladesh, Egypt, and
+      Nigeria — manufacturers, construction firms, logistics operators who digitised in the worst
+      possible way: Excel for inventory, WhatsApp for communication, paper for approvals. Each tool
+      is an island. Enterprise solved this with SAP twenty years ago. SAP costs millions and is
+      completely inaccessible to this market. <span class="punch">Occuralog starts here.</span>
+    </p>
+  </div>
+</section>
+
+<!-- =========================== WHAT IS =========================== -->
+<section id="what">
+  <div class="wrap">
+    <div class="eyebrow">What Is Occuralog</div>
+    <div class="two-col">
+      <div>
+        <h2>A library for unified operational intelligence.</h2>
+        <p class="muted">
+          It reads what is already happening — starting with WhatsApp group exports — and turns it
+          into a timestamped, classified event log you can assemble into per-order timelines. So
+          the four-hour phone chain becomes a lookup.
+        </p>
+        <p class="muted small">
+          That is the whole public surface today: a rule-based WhatsApp parser, per-order timelines,
+          an open-delay rule, and an HTTP API around them. Ingestion of other formats, durable
+          storage, and natural-language querying are not built yet.
+        </p>
+      </div>
+      <div class="code-block">
+<span class="kw">from</span> occuralog.parser <span class="kw">import</span> <span class="fn">WhatsAppParser</span>
+
+parser = <span class="fn">WhatsAppParser</span>(<span class="str">"group_export.txt"</span>)
+events = parser.<span class="fn">parse</span>()
+parser.<span class="fn">summary</span>()
+<span class="cm"># → classified JSON events. Runs today.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================= ARCHITECTURE ======================== -->
+<section id="architecture">
+  <div class="wrap">
+    <div class="eyebrow">Architecture</div>
+    <h2>The algorithm</h2>
+    <p class="muted">
+      Doesn't change across domains. The extraction rules and schema do — a factory floor today,
+      a hospital ward log tomorrow, a construction site RFI tracker next. Each stage is labeled
+      with what exists.
+    </p>
+    <div class="pipeline">
+      <div class="pipe-step"><span class="pipe-num">01</span><span class="pipe-name">Parsing</span><span class="pipe-desc">Normalise the export, handle malformed lines</span><span class="pipe-tech done">built</span></div>
+      <div class="pipe-step"><span class="pipe-num">02</span><span class="pipe-name">Extraction</span><span class="pipe-desc">Unstructured text → structured JSON events</span><span class="pipe-tech done">built · rule-based</span></div>
+      <div class="pipe-step"><span class="pipe-num">03</span><span class="pipe-name">Timelines</span><span class="pipe-desc">Per-order ordering, open-delay detection</span><span class="pipe-tech done">built</span></div>
+      <div class="pipe-step"><span class="pipe-num">04</span><span class="pipe-name">Storage</span><span class="pipe-desc">Durable event log + semantic index</span><span class="pipe-tech">not built</span></div>
+      <div class="pipe-step"><span class="pipe-num">05</span><span class="pipe-name">Detection</span><span class="pipe-desc">Anomaly and pattern recognition over the stream</span><span class="pipe-tech">not built</span></div>
+      <div class="pipe-step"><span class="pipe-num">06</span><span class="pipe-name">Query</span><span class="pipe-desc">Natural language → structured answer</span><span class="pipe-tech">not built</span></div>
+    </div>
+
+    <h3>Where it's going: syncretic by design</h3>
+    <p class="muted">
+      Today the library is Python, in process, with no service to deploy. These are the layers the
+      design targets — the right tool for each layer of the problem — and none of the non-Python
+      ones exist yet.
+    </p>
+    <div class="panel">
+      <table class="layer-table">
+        <tr>
+          <td class="l-name">EVENT INGESTION</td>
+          <td class="l-tech">Rust</td>
+          <td class="l-why">Concurrent, append-only, zero GC pauses — a small binary that runs on cheap hardware.</td>
+        </tr>
+        <tr>
+          <td class="l-name">LEGACY PARSING</td>
+          <td class="l-tech">C++ <span class="l-dim">via FFI</span></td>
+          <td class="l-why">Battle-tested libraries for malformed Excel, fixed-width ERP exports, broken EDI.</td>
+        </tr>
+        <tr>
+          <td class="l-name">ORCHESTRATION + ML</td>
+          <td class="l-tech">Python <span class="l-dim">today</span></td>
+          <td class="l-why">Extraction rules, LLM fallback, scheduling, API exposure — the glue layer.</td>
+        </tr>
+        <tr>
+          <td class="l-name">STORAGE + SEARCH</td>
+          <td class="l-tech">Postgres + pgvector</td>
+          <td class="l-why">Structured event log and semantic search over unstructured notes, in one database.</td>
+        </tr>
+      </table>
+    </div>
+
+    <h3>v0.1 extraction strategy</h3>
+    <p class="muted">
+      Start with rules: if a message contains <em>delay, nahi aya, late, pending</em> — classify
+      it as a delay event. Everything the rules miss is emitted as <em>unknown</em> rather than
+      guessed at, for a later LLM pass. The rules fire on most messages in the synthetic fixture,
+      but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether
+      the label was right. No labelled ground truth exists yet, so no accuracy figure is published here.
+    </p>
+  </div>
+</section>
+
+<!-- ============================ STATUS =========================== -->
+<section id="status" class="status">
+  <div class="wrap">
+    <div class="eyebrow">Current Status</div>
+    <h2>Honest status</h2>
+    <p>
+      This is early. The parser reads WhatsApp text exports and classifies messages with keyword
+      rules in Urdu, Roman Urdu and English; it catches many of them and misses some, and what it
+      misses is marked <em>unknown</em>. Per-order timelines and the open-delay rule work and are
+      covered by tests. Storage, search and a natural-language interface are not built.
+    </p>
+    <div class="status-grid">
+      <div class="status-item done"><span class="status-dot"></span>WhatsApp export parser (Python v0.1)</div>
+      <div class="status-item done"><span class="status-dot"></span>Rule-based extraction — Urdu, Roman Urdu, English</div>
+      <div class="status-item done"><span class="status-dot"></span>Per-order timelines + open-delay detection</div>
+      <div class="status-item done"><span class="status-dot"></span>HTTP API — sessions, ingest, order endpoints</div>
+      <div class="status-item done"><span class="status-dot"></span>Static demo, diffed against the product in CI</div>
+      <div class="status-item"><span class="status-dot"></span>Excel parser</div>
+      <div class="status-item"><span class="status-dot"></span>Durable event store</div>
+      <div class="status-item"><span class="status-dot"></span>LLM fallback for <em>unknown</em> messages</div>
+      <div class="status-item"><span class="status-dot"></span>Anomaly detection (statistical baseline)</div>
+      <div class="status-item"><span class="status-dot"></span>Natural language query interface</div>
+      <div class="status-item"><span class="status-dot"></span>Labelled dataset + published accuracy</div>
+      <div class="status-item"><span class="status-dot"></span>MLflow experiment tracking</div>
+    </div>
+
+    <h3 id="how">How it works today</h3>
     <ol class="steps">
       <li>Export the WhatsApp group as a <code>.txt</code> file — the option is already in the app.</li>
       <li>Occuralog reads every message and pulls out the order number, the sender and the time.</li>
@@ -115,25 +253,54 @@
   </div>
 </section>
 
-<!-- ======================== HONEST STATUS ======================== -->
-<section id="status" class="status">
+<!-- ============================ VISION =========================== -->
+<section id="vision">
   <div class="wrap">
-    <h2>Honest status</h2>
-    <p>
-      This is early. The parser reads WhatsApp text exports and classifies messages with keyword
-      rules in Urdu, Roman Urdu and English; it catches many of them and misses some, and what it
-      misses is marked <em>unknown</em> rather than guessed at. Per-order timelines and the
-      open-delay rule work and are covered by tests. Storage, search and a natural language
-      interface are not built. There is no accuracy figure on this page because measuring one
-      honestly needs labelled data that does not exist yet.
+    <div class="eyebrow">Long-Term Vision</div>
+    <h2>A library today. A language eventually.</h2>
+    <div class="vision-arc">
+      <div class="vision-node now">Library<br><span class="vision-sub">— research phase, now</span></div>
+      <div class="vision-arrow">→</div>
+      <div class="vision-node next">Standalone Language<br><span class="vision-sub">— multi-year, ahead</span></div>
+    </div>
+    <p class="muted">
+      The long-term vision is a syncretic language — one that natively expresses the concepts this
+      library currently stitches together: event streams, extraction rules, timelines, and the
+      questions people actually ask of them. Designed for operational data that was never designed.
+      That is years away. The library is the research phase, and it has to work on real messy
+      data first.
     </p>
   </div>
 </section>
 
-<!-- =========================== TWO DOORS ========================= -->
-<section>
+<!-- ========================== CONTRIBUTE ========================= -->
+<section id="contribute">
   <div class="wrap">
-    <h2>Two doors</h2>
+    <div class="eyebrow">How To Contribute</div>
+    <h2>This needs real problems more than it needs code.</h2>
+    <p class="muted">
+      If you work in manufacturing, construction, logistics, or supply chain — anywhere operational
+      data is fragmented across WhatsApp, Excel, and phone calls — the most useful thing you can
+      share is:
+    </p>
+    <div class="ask-grid">
+      <div class="ask-card"><span class="q-num">01</span><p>What your messiest data format actually looks like.</p></div>
+      <div class="ask-card"><span class="q-num">02</span><p>What question you wish you could answer in seconds.</p></div>
+      <div class="ask-card"><span class="q-num">03</span><p>What currently takes hours — or never gets answered at all.</p></div>
+    </div>
+    <p class="muted">
+      Real problems from real domains directly shape what gets built next. A parser for a format
+      you've encountered, a domain-specific extraction schema, a use case you want to see — every
+      contribution moves it.
+    </p>
+    <a href="https://github.com/kashaffatimajaffrey-design/occuralog/issues" target="_blank" rel="noopener" class="btn btn-primary">Open an issue →</a>
+  </div>
+</section>
+
+<!-- =========================== TWO DOORS ========================= -->
+<section id="doors">
+  <div class="wrap">
+    <div class="eyebrow">Two Doors</div>
     <div class="doors">
       <div class="door">
         <h3>I run a factory</h3>
@@ -143,7 +310,34 @@
       <div class="door">
         <h3>I'm an engineer</h3>
         <p>The parser, the timeline rules and the tests are all in the repository.</p>
-        <p><a href="https://github.com/kashaffatimajaffrey-design/occuralog">github.com/occuralog</a></p>
+        <p><a class="btn btn-secondary" href="https://github.com/kashaffatimajaffrey-design/occuralog">github.com/occuralog</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= CONTACT / SUBSCRIBE ===================== -->
+<section class="contact-section" id="subscribe">
+  <div class="wrap">
+    <div class="contact-grid">
+      <div>
+        <div class="eyebrow">Get In Touch</div>
+        <h2>Reach out directly.</h2>
+        <p class="muted">Have a real problem this should solve, a format it should parse, or just want to talk about syncretic systems and language design? I'd love to hear from you.</p>
+        <div class="contact-links">
+          <a class="contact-link" href="mailto:kash.fatima7@gmail.com">kash.fatima7@gmail.com</a>
+          <a class="contact-link" href="https://www.linkedin.com/in/kashaf-fatima-jaffri67" target="_blank" rel="noopener">Connect on LinkedIn</a>
+          <a class="contact-link" href="https://github.com/kashaffatimajaffrey-design/occuralog" target="_blank" rel="noopener">github.com/kashaffatimajaffrey-design/occuralog</a>
+        </div>
+      </div>
+      <div class="subscribe-box">
+        <h3>Follow the build</h3>
+        <p>Research notes and updates — architecture decisions, experiments, what broke and why. No spam, just the work as it happens.</p>
+        <form action="https://buttondown.com/api/emails/embed-subscribe/kashaf" method="post" target="popupwindow" class="sub-form" onsubmit="window.open('https://buttondown.com/kashaf', 'popupwindow')">
+          <input type="email" name="email" required placeholder="you@email.com" aria-label="Email address">
+          <button type="submit" class="btn btn-primary">Subscribe</button>
+        </form>
+        <p class="sub-note">Powered by <a href="https://buttondown.com/kashaf" target="_blank" rel="noopener">Buttondown</a> · browse past issues there too</p>
       </div>
     </div>
   </div>
@@ -156,9 +350,8 @@
       <a href="https://buttondown.com/kashaf">Blog</a>
       <a href="https://github.com/kashaffatimajaffrey-design/occuralog">GitHub</a>
       <a href="mailto:kash.fatima7@gmail.com">kash.fatima7@gmail.com</a>
-      <a href="mailto:rizxsaleem@gmail.com">rizxsaleem@gmail.com</a>
     </nav>
-    <p class="muted small">Karachi</p>
+    <p class="muted small">Built under Occuris AI · Karachi · MIT</p>
   </div>
 </footer>
 
