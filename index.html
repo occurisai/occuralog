@@ -9,16 +9,40 @@
 <meta property="og:title" content="Occuralog — where is my order?">
 <meta property="og:description" content="Turns a WhatsApp group export into a per-order timeline.">
 <meta property="og:type" content="website">
-<!-- og:image is deliberately absent until assets/og.png exists. Pointing it at
-     a missing file would break the link preview rather than omit it. -->
+<meta property="og:url" content="https://kashaffatimajaffrey-design.github.io/occuralog/">
+<meta property="og:image" content="https://kashaffatimajaffrey-design.github.io/occuralog/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kashaffatimajaffrey-design.github.io/occuralog/assets/og.png">
+<link rel="canonical" href="https://kashaffatimajaffrey-design.github.io/occuralog/">
+<meta name="theme-color" content="#0a0612">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0612'/%3E%3Ctext x='32' y='46' font-family='Arial,Helvetica,sans-serif' font-size='40' text-anchor='middle' fill='%23b14eff'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="nebula" aria-hidden="true"></div>
+
+<nav class="top" aria-label="Primary">
+  <a class="nav-mark" href="#top"><span class="dot"></span>Occuralog</a>
+  <div class="nav-links">
+    <a href="#demo">Demo</a>
+    <a href="#how">How it works</a>
+    <a href="#status">Status</a>
+    <a href="https://github.com/kashaffatimajaffrey-design/occuralog">GitHub</a>
+  </div>
+</nav>
+
 <!-- ============================ HERO ============================ -->
-<header class="hero">
+<header class="hero" id="top">
   <div class="wrap">
+    <div class="hero-status"><span class="pulse"></span> EARLY EXPERIMENTAL — BUILT IN PUBLIC</div>
     <h1>Where is my order?</h1>
 
     <p class="story">
@@ -80,7 +104,7 @@
 </section>
 
 <!-- ========================= HOW IT WORKS ======================== -->
-<section>
+<section id="how">
   <div class="wrap">
     <h2>How it works</h2>
     <ol class="steps">
@@ -92,7 +116,7 @@
 </section>
 
 <!-- ======================== HONEST STATUS ======================== -->
-<section>
+<section id="status" class="status">
   <div class="wrap">
     <h2>Honest status</h2>
     <p>
@@ -141,6 +165,51 @@
 <!-- events.js carries the demo data as a script so the page also works
      when opened directly from disk, where fetch() is blocked. Over HTTP
      it is equivalent to assets/events.json. -->
+<script>
+  // Starfield canvas — ambient, lightweight, respects reduced motion.
+  (function () {
+    var canvas = document.getElementById('stars');
+    if (!canvas || !canvas.getContext) return;
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var ctx = canvas.getContext('2d');
+    var w, h, stars = [];
+
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+    function makeStars() {
+      var count = Math.floor((w * h) / 9000);
+      stars = [];
+      for (var i = 0; i < count; i++) {
+        stars.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: Math.random() * 1.3 + 0.2,
+          baseAlpha: Math.random() * 0.6 + 0.2,
+          speed: Math.random() * 0.4 + 0.05,
+          violet: Math.random() > 0.85
+        });
+      }
+    }
+    function draw(t) {
+      ctx.clearRect(0, 0, w, h);
+      for (var i = 0; i < stars.length; i++) {
+        var s = stars[i];
+        var tw = reduceMotion ? s.baseAlpha : s.baseAlpha + Math.sin(t / 1000 * s.speed + s.x) * 0.25;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = (s.violet ? 'rgba(177,78,255,' : 'rgba(241,234,249,') + Math.max(tw, 0.1) + ')';
+        ctx.fill();
+      }
+      if (!reduceMotion) requestAnimationFrame(draw);
+    }
+    resize();
+    makeStars();
+    window.addEventListener('resize', function () { resize(); makeStars(); });
+    requestAnimationFrame(draw);
+  })();
+</script>
 <script src="assets/events.js"></script>
 <script src="assets/demo.js"></script>
 </body>
