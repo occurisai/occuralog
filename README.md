@@ -269,10 +269,10 @@ This library is in early experimental development. Everything is being built in 
 - [x] Static demo site, diffed against `timeline.py` in CI
 - [x] Excel / CSV parser, merged into the same timelines
 - [x] Labelled ground truth + measured accuracy (provisional, see above)
+- [x] Plain-language questions, answered with citations (rules; local model opt-in)
 - [ ] PostgreSQL event store
 - [ ] LLM fallback for messages the rules leave as `unknown`
 - [ ] Anomaly detection (statistical baseline)
-- [x] Plain-language questions, answered with citations (rules; local model opt-in)
 
 **v0.1 milestone:** Accept a WhatsApp export, parse it with rule-based extraction, derive per-order timelines, and expose a simple Python query API. Once that works reliably on real messy data — everything else builds on this foundation.
 
