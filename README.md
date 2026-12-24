@@ -61,10 +61,11 @@ the message or sheet row behind it:
 
 ```
 $ python -m occuralog.ask export.txt "kaun se orders delayed hain?"
-4 orders have an open delay, meaning the latest delay has no dispatch or arrival
-after it: order 4821 ("order 4821 ka truck nahi aaya abhi tak…" [1]); …
+3 orders have an open delay, meaning the latest delay has no dispatch or arrival
+after it: order 4821 ("order 4821 ka truck nahi aaya abhi tak…" [1]); order 4600 (…) [2]; …
 
 [1] 11/11/2025 9:00 AM — Ahmed Raza: order 4821 ka truck nahi aaya abhi tak. …
+[2] 9/15/2025 10:00 AM — Farhan Malik: order 4600 — vendor ne bataya port pe container hold ho gaya hai customs mein. …
 ```
 
 That is the public surface today: parsers for WhatsApp exports and Excel/CSV
@@ -74,6 +75,29 @@ answered with citations, and an HTTP API that keeps each upload as a session on
 disk. A database is not built yet.
 
 The API stays the same regardless of how messy the input is.
+
+---
+
+## Getting started
+
+Python 3.10 or newer.
+
+```
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -q                       # 243 tests; the demo parity test also needs node
+
+python -m occuralog.parser tests/fixtures/manufacturing_whatsapp_sample.txt   # parse, print a summary
+python -m occuralog.ask tests/fixtures/manufacturing_whatsapp_sample.txt "where is order 4821?"
+python -m occuralog.evaluate              # score the parser against the hand labels
+uvicorn occuralog.api:app --port 8010     # HTTP API
+```
+
+Reply attribution and model-written answers are optional and need a local
+[Ollama](https://ollama.com) with `llama3.1:8b`. Everything else runs without a
+model or network access.
+
+The [demo site](https://occurisai.github.io/occuralog) is built from the same
+fixture by `tools_generate_assets.py` and deployed from `main`.
 
 ---
 
@@ -106,7 +130,13 @@ A factory floor today. A hospital ward log tomorrow. A construction site RFI tra
 
 ### v0.1 Extraction Strategy
 
-Start with rules: if a message contains *delay, nahi aya, late, pending* — classify as a delay event. Everything the rules miss is emitted as `unknown` for a later LLM pass.
+Start with rules: if a message contains *delay, nahi aya, late, pending* — classify as a delay event. Everything the rules miss is emitted as `unknown` for a later LLM pass (`python -m occuralog.show_unknowns` lists them).
+
+Keywords match whole words only, so "late" no longer fires inside "plate". Some
+keywords also have **vetoes**: contexts where the phrase means something else and
+is ignored for that event type. "nahi aaya" (didn't come) is a delay when a truck
+or material didn't come, but not when a payment, a welder or a crane driver
+didn't, and not in "agar material nahi aaya" (if the material doesn't come).
 
 The rules match a keyword on most messages in the synthetic fixture, but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether the label was correct.
 
@@ -155,9 +185,12 @@ occuralog/
 │   ├── store.py          # one directory per uploaded export: export.txt, events.json, meta.json
 │   ├── ask.py            # plain-language questions -> cited answers
 │   ├── evaluate.py       # score the parser against hand-labelled ground truth
+│   ├── show_unknowns.py  # list the messages no rule matched
 │   └── api.py            # HTTP API over the above
 ├── assets/ + index.html  # static demo site; demo.js is diffed against timeline.py in CI
-├── tests/                # fixtures and test suite
+├── tools_generate_assets.py  # rebuilds the demo's events from the fixture
+├── docs/labelling.md     # how the ground-truth labels were assigned
+├── tests/                # fixtures (chat, labels, Excel/CSV) and the test suite
 └── output/               # generated events.json
 ```
 
@@ -274,6 +307,25 @@ This library is in early experimental development. Everything is being built in 
 - [ ] PostgreSQL event store
 - [ ] LLM fallback for messages the rules leave as `unknown`
 - [ ] Anomaly detection (statistical baseline)
+
+### Recent progress
+
+- **Measured, not guessed.** Every fixture message is hand-labelled and the
+  parser is scored against the labels; the table above is regenerated from that
+  score and checked in CI.
+- **Excel and CSV** order trackers and delivery logs land on the same order
+  timelines as the chat, each row citing its file, sheet and row number.
+- **Plain-language questions** in English or Roman Urdu, every claim cited;
+  questions it cannot answer are refused.
+- **Delay rule fixed.** "nahi aaya" no longer fires on payments, people or
+  conditionals: delay precision 45.5% → 100.0%, recall 55.6% → 77.8% on the
+  fixture (training-set numbers, see the caveats above).
+
+### Next
+
+1. Review the AI-made labels by hand, so the accuracy figures stop being provisional.
+2. Run it on a real, anonymised WhatsApp export and measure there.
+3. Close more open delays by attributing replies that never state an order number.
 
 **v0.1 milestone:** Accept a WhatsApp export, parse it with rule-based extraction, derive per-order timelines, and expose a simple Python query API. Once that works reliably on real messy data — everything else builds on this foundation.
 
