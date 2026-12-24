@@ -145,16 +145,22 @@ class TestOrdersList:
 
     def test_matches_the_fixture(self, client, session_id):
         """
-        30 orders, 4 with an open delay.
+        30 orders, 3 with an open delay: 3650, 4600 and 4821.
 
         Was 6 before word-boundary matching landed. Orders 4200 and 4600 were
         flagged only because the keyword "late" matched inside "plate", which
         appears constantly in a steel shop. Both lost the flag when that false
         positive went. See test_word_boundary_matching in test_parser_rules.py.
+
+        Then 4 (3201, 4001, 4300, 4821) until the "nahi aaya" vetoes: three of
+        those were a conditional, a payment and a crane driver. 3650 and 4600
+        now carry real delays the rule used to miss; all three remaining flags
+        are real delays whose closing arrival is a reply that never states the
+        order number — an attribution gap, not a classification error.
         """
         orders = client.get(f"/sessions/{session_id}/orders").json()["orders"]
         assert len(orders) == 30
-        assert sum(1 for o in orders if o["open_delay"]) == 4
+        assert sorted(o["order_no"] for o in orders if o["open_delay"]) == ["3650", "4600", "4821"]
 
     def test_order_5100_is_not_flagged(self, client, session_id):
         """The accident regression, asserted through the API this time."""

@@ -179,7 +179,7 @@ class TestFleetAnswers:
         dispatched = [dict(e) for e in events] + [
             {"timestamp": "2027-01-01T00:00:00", "sender": "x", "text": f"order {o} dispatch",
              "event_types": ["dispatch_confirmation"], "order_numbers": [o]}
-            for o in ("3201", "4001", "4300", "4821")
+            for o in ("3650", "4600", "4821")
         ]
         result = ask(dispatched, "which orders are delayed?")
         assert result["answer"].startswith("No order has an open delay")

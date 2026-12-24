@@ -9,22 +9,22 @@ window.OCCURALOG_EVENTS = {
     "parser_version": "0.1.0",
     "stats": {
       "total_messages": 192,
-      "classified": 135,
-      "unknown": 57,
+      "classified": 133,
+      "unknown": 59,
       "unknown_flagged_for_llm_review": 22,
-      "unknown_possibly_rule_classifiable": 35,
-      "classification_rate": 70.3,
+      "unknown_possibly_rule_classifiable": 37,
+      "classification_rate": 69.3,
       "event_type_counts": {
-        "unknown": 57,
-        "production_status": 38,
+        "unknown": 59,
+        "production_status": 39,
         "vendor_event": 27,
         "dispatch_confirmation": 26,
         "qc_inspection": 14,
         "design_change": 12,
         "payment_event": 12,
-        "delivery_delay": 11,
         "material_shortage": 7,
         "quality_rejection": 7,
+        "delivery_delay": 7,
         "safety_incident": 6,
         "document_attachment": 3
       }
@@ -91,7 +91,6 @@ window.OCCURALOG_EVENTS = {
       "sender": "Ahmed Raza",
       "text": "production floor pe angle iron khatam ho gaya. order 3201 ruk jayega agar material nahi aaya",
       "event_types": [
-        "delivery_delay",
         "material_shortage"
       ],
       "order_numbers": [
@@ -843,6 +842,7 @@ window.OCCURALOG_EVENTS = {
       "sender": "Farhan Malik",
       "text": "order 3650 — vendor ne material delivery miss ki. koi reason nahi bataya",
       "event_types": [
+        "delivery_delay",
         "vendor_event"
       ],
       "order_numbers": [
@@ -1099,10 +1099,10 @@ window.OCCURALOG_EVENTS = {
       "sender": "Zubair Khan",
       "text": "ek welder nahi aaya. phone nahi utha raha",
       "event_types": [
-        "delivery_delay"
+        "unknown"
       ],
       "order_numbers": [],
-      "classified": true,
+      "classified": false,
       "needs_llm_review": false,
       "source": "whatsapp_export"
     },
@@ -1302,7 +1302,6 @@ window.OCCURALOG_EVENTS = {
       "sender": "Farhan Malik",
       "text": "order 4001 ka advance payment nahi aaya abhi tak. production rok ke rakhna chahiye?",
       "event_types": [
-        "delivery_delay",
         "payment_event"
       ],
       "order_numbers": [
@@ -1557,10 +1556,10 @@ window.OCCURALOG_EVENTS = {
       "sender": "Tariq Usman",
       "text": "koi choice nahi. order dedo. client ko delay nahi kar sakte",
       "event_types": [
-        "delivery_delay"
+        "unknown"
       ],
       "order_numbers": [],
-      "classified": true,
+      "classified": false,
       "needs_llm_review": false,
       "source": "whatsapp_export"
     },
@@ -1570,7 +1569,7 @@ window.OCCURALOG_EVENTS = {
       "sender": "Ahmed Raza",
       "text": "order 4300 — crane driver nahi aaya. heavy lifting ruki hui hai",
       "event_types": [
-        "delivery_delay"
+        "production_status"
       ],
       "order_numbers": [
         "4300"
@@ -1761,6 +1760,7 @@ window.OCCURALOG_EVENTS = {
       "sender": "Farhan Malik",
       "text": "order 4600 — vendor ne bataya port pe container hold ho gaya hai customs mein. imported plates hain",
       "event_types": [
+        "delivery_delay",
         "vendor_event"
       ],
       "order_numbers": [
@@ -2172,7 +2172,6 @@ window.OCCURALOG_EVENTS = {
       "sender": "Tariq Usman",
       "text": "material procurement start karo. advance aayi to production. nahi aayi to rok lena",
       "event_types": [
-        "delivery_delay",
         "payment_event"
       ],
       "order_numbers": [],

@@ -216,9 +216,9 @@ parser.<span class="fn">summary</span>()
       guessed at, for a later LLM pass. The rules fire on most messages in the synthetic fixture,
       but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether
       the label was right. So all 192 messages are now hand-labelled and the parser is scored against
-      them: 67.7% of messages get exactly the right set of event types, and the delay rule is the
-      weakest at 45.5% precision. Those labels have not yet been reviewed by a person, and they are
-      the same synthetic messages the rules were written against, so real exports will score lower.
+      them: 69.8% of messages get exactly the right set of event types, and the delay rule is at
+      100.0% precision and 77.8% recall. Those labels have not yet been reviewed by a person, and
+      the rules were tuned on these same synthetic messages, so real exports will score lower.
     </p>
   </div>
 </section>

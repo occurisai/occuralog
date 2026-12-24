@@ -53,8 +53,14 @@ RULES = {
         # delayed-order count. It belongs to safety_incident only. Vehicle
         # incidents that genuinely delay a delivery are still caught by
         # "breakdown", "puncture", "truck nahi", "late", and "nahi pohoncha".
-        "puncture", "ruka hua", "ruki hui",
+        "puncture", "truck ruka",
         "nahi pohoncha", "deliver nahi",
+        # Deliveries missed or held, worded without "delay" or "nahi aaya".
+        "miss ki", "miss kar di", "delivery miss",
+        "hold ho gaya", "hold ho gayi", "on hold", "customs mein",
+        # "ruka hua" / "ruki hui" were here. They mean work has stopped
+        # ("heavy lifting ruki hui hai"), which is production_status; a stuck
+        # truck is still caught by "truck ruka".
     ],
     "material_shortage": [
         "khatam", "khatam ho gaya", "shortage", "nahi mil rahi",
@@ -86,7 +92,7 @@ RULES = {
         "floor ready", "kaam shuru", "kaam band",
         "factory band", "factory resume", "shift lagani", "operations resume",
         "production normal", "winter shutdown", "gas aa gaya", "team puri aa gayi",
-        "bijli aa gayi",
+        "bijli aa gayi", "ruka hua", "ruki hui",
     ],
     "payment_event": [
         "payment", "advance", "transfer", "payment aa gayi",
@@ -200,6 +206,43 @@ def _keyword_pattern(keyword: str) -> re.Pattern:
     return re.compile(prefix + escaped + suffix, re.IGNORECASE)
 
 
+# ---------------------------------------------------------------------------
+# Vetoes — contexts in which a keyword does not mean what it usually means.
+#
+# "nahi aaya" (didn't come) is the delay rule's strongest phrase and its
+# worst: it fires on a payment that didn't come, a welder who didn't come, and
+# "agar material nahi aaya" (if the material doesn't come — a risk, not a
+# delay). Deleting the phrase would lose the real delays it catches, so the
+# contexts where it means something else are cut out of the text before the
+# delay keywords are matched. Each veto is a regex; whatever it matches is
+# blanked for that event type only.
+# ---------------------------------------------------------------------------
+_NAHI_AAYA = r"nahi\s+(?:aaya|aya|aayi|ayi|aaye|aye)\b"
+VETOES = {
+    "delivery_delay": [
+        # A person or money not arriving: "crane driver nahi aaya",
+        # "advance payment nahi aaya abhi tak".
+        r"\b(?:payment|advance|paisa|paise|amount|welder|driver|worker|workers|labour|labor"
+        r"|mazdoor|staff|helper|operator|banda|bande)\b(?:\W+\w+){0,2}?\W+" + _NAHI_AAYA,
+        # A condition, not an event: "agar material nahi aaya", "nahi aayi to rok lena".
+        r"\bagar\b[^.?!]*?" + _NAHI_AAYA,
+        _NAHI_AAYA + r"\s+to\b",
+        # Delay negated: "client ko delay nahi kar sakte" (we cannot delay them).
+        r"\bdelay\s+nahi\s+(?:kar|ho|hon|hoga|hogi|karenge)\b",
+    ],
+}
+VETO_PATTERNS = {
+    event_type: [re.compile(v, re.IGNORECASE) for v in vetoes]
+    for event_type, vetoes in VETOES.items()
+}
+
+
+def _without_vetoed(text: str, event_type: str) -> str:
+    for veto in VETO_PATTERNS.get(event_type, []):
+        text = veto.sub(lambda m: " " * len(m.group(0)), text)
+    return text
+
+
 # Compiled once at import; RULES is static.
 KEYWORD_PATTERNS = {
     event_type: [(kw, _keyword_pattern(kw)) for kw in keywords]
@@ -213,8 +256,9 @@ def classify(text: str) -> list[str]:
 
     matched = []
     for event_type, patterns in KEYWORD_PATTERNS.items():
+        candidate = _without_vetoed(text, event_type)
         for _kw, pattern in patterns:
-            if pattern.search(text):
+            if pattern.search(candidate):
                 matched.append(event_type)
                 break
     return matched if matched else ["unknown"]
