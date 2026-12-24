@@ -88,7 +88,39 @@ A factory floor today. A hospital ward log tomorrow. A construction site RFI tra
 
 Start with rules: if a message contains *delay, nahi aya, late, pending* — classify as a delay event. Everything the rules miss is emitted as `unknown` for a later LLM pass.
 
-The rules currently match a keyword on most messages in the synthetic fixture, but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether the label was correct. No labelled ground truth exists yet, so no accuracy figure is published here.
+The rules match a keyword on most messages in the synthetic fixture, but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether the label was correct.
+
+### Measured accuracy
+
+All 192 fixture messages are hand-labelled with their true event types and the
+order each one is about
+([`tests/fixtures/manufacturing_whatsapp_sample.labels.json`](tests/fixtures/manufacturing_whatsapp_sample.labels.json),
+guide in [`docs/labelling.md`](docs/labelling.md)). `python -m occuralog.evaluate`
+scores the parser against them:
+
+<!-- accuracy:start -->
+| What | Figure |
+|---|---|
+| Messages labelled | 192 |
+| Keyword-match rate (a rule fired — not accuracy) | 70.3% |
+| Event type: exact label-set match | 67.7% |
+| Event type: micro precision / recall / F1 | 71.8% / 80.7% / 76.0% |
+| Messages with a real event left `unknown` | 13 of 130 |
+| Chatter given an event type anyway | 18 of 62 |
+| `delivery_delay` precision / recall | 45.5% / 55.6% |
+| Order attribution, explicit regex: precision / recall | 100.0% / 28.1% |
+| Order attribution, reply heuristic with no gate: precision | 78.0% |
+| Open-delay verdict matches gold (explicit attribution) | 26 of 31 orders |
+<!-- accuracy:end -->
+
+Caveats, stated plainly:
+
+- **The labels are a first pass made with an AI assistant and have not yet been
+  reviewed by a person.** Until they are, treat these figures as provisional.
+- **This is the same synthetic data the keyword rules were written against.**
+  These are training-set numbers. Real exports will score lower.
+- A CI test checks this table against the evaluator, so it cannot go stale
+  silently. Refresh it with `python -m occuralog.evaluate --update-readme`.
 
 ### Library Structure
 

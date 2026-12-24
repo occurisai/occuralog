@@ -214,7 +214,10 @@ parser.<span class="fn">summary</span>()
       it as a delay event. Everything the rules miss is emitted as <em>unknown</em> rather than
       guessed at, for a later LLM pass. The rules fire on most messages in the synthetic fixture,
       but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether
-      the label was right. No labelled ground truth exists yet, so no accuracy figure is published here.
+      the label was right. So all 192 messages are now hand-labelled and the parser is scored against
+      them: 67.7% of messages get exactly the right set of event types, and the delay rule is the
+      weakest at 45.5% precision. Those labels have not yet been reviewed by a person, and they are
+      the same synthetic messages the rules were written against, so real exports will score lower.
     </p>
   </div>
 </section>
@@ -245,7 +248,7 @@ parser.<span class="fn">summary</span>()
       <div class="status-item"><span class="status-dot"></span>LLM fallback for <em>unknown</em> messages</div>
       <div class="status-item"><span class="status-dot"></span>Anomaly detection (statistical baseline)</div>
       <div class="status-item"><span class="status-dot"></span>Natural language query interface</div>
-      <div class="status-item"><span class="status-dot"></span>Labelled dataset + published accuracy</div>
+      <div class="status-item done"><span class="status-dot"></span>Labelled dataset + published accuracy (provisional)</div>
       <div class="status-item"><span class="status-dot"></span>MLflow experiment tracking</div>
     </div>
 
