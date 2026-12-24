@@ -38,9 +38,20 @@ events = parser.parse()
 parser.summary()
 ```
 
-That is the whole public surface today: a rule-based WhatsApp export parser that
-emits timestamped, classified JSON events. Ingestion, storage, and querying are
-not built yet.
+Then pull one order's story out of it:
+
+```python
+from occuralog.timeline import list_orders, order_detail
+
+list_orders(events)            # every order, most recent activity first, with open_delay
+order_detail(events, "3201")   # that order's messages, oldest first, with numbered citations
+```
+
+That is the public surface today: a rule-based WhatsApp export parser, per-order
+timelines with open-delay detection, an opt-in local-model pass that attaches
+replies to the order being discussed, and an HTTP API that keeps each upload as a
+session on disk. Other input formats, a database, and natural-language querying
+are not built yet.
 
 The API stays the same regardless of how messy the input is.
 
@@ -49,7 +60,8 @@ The API stays the same regardless of how messy the input is.
 ## Architecture
 
 Occuralog is a Python library. Parsing, classification, and timeline
-derivation all run in process, with no service to deploy.
+derivation all run in process. A small FastAPI app (`occuralog/api.py`) wraps
+them for anyone who wants to upload an export over HTTP.
 
 ### The Algorithm
 
@@ -62,7 +74,9 @@ Extraction      — unstructured text → structured JSON events    (built, rule
         ↓
 Timelines       — per-order event ordering, open-delay detection (built)
         ↓
-Storage         — durable event log                             (not built)
+Attribution     — replies → the order under discussion          (built, local model, opt-in)
+        ↓
+Storage         — one session per upload, JSON files on disk     (built, no database)
         ↓
 Query           — natural language → structured answer          (not built)
 ```
@@ -82,10 +96,47 @@ The rules currently match a keyword on most messages in the synthetic fixture, b
 occuralog/
 ├── occuralog/
 │   ├── parser.py         # WhatsApp export -> classified JSON events
-│   └── timeline.py       # per-order timelines + open-delay detection
+│   ├── timeline.py       # per-order timelines, open-delay rule, citations
+│   ├── resolve.py        # attach replies to the order under discussion (Ollama, opt-in)
+│   ├── store.py          # one directory per uploaded export: export.txt, events.json, meta.json
+│   └── api.py            # HTTP API over the above
+├── assets/ + index.html  # static demo site; demo.js is diffed against timeline.py in CI
 ├── tests/                # fixtures and test suite
 └── output/               # generated events.json
 ```
+
+### Attribution: explicit vs. inferred
+
+Only 43 of the 192 messages in the synthetic fixture say an order number out
+loud. The rest are replies — *"aa gaya bhai. unloading ho rahi hai"* — that a
+person reads in context. `resolve.py` proposes the most recently discussed order
+and asks a local model (Ollama, `llama3.1:8b` by default) only whether the
+message belongs to that thread or is factory-wide chatter.
+
+Inferred attributions are never mixed into explicit ones. They live in
+`inferred_order_numbers`, every event carries `attribution: explicit | inferred |
+unattributed`, and every timeline figure is reported both ways.
+
+### HTTP API
+
+```
+uvicorn occuralog.api:app --port 8010
+```
+
+```
+POST   /sessions                          upload a WhatsApp .txt export
+GET    /sessions                          list sessions, newest first
+GET    /sessions/{sid}                    session metadata and parser stats
+DELETE /sessions/{sid}                    remove a session
+POST   /sessions/{sid}/resolve            run reply-to-order attribution (needs Ollama)
+GET    /sessions/{sid}/orders             every order, most recent activity first
+GET    /sessions/{sid}/orders/{order_no}  one order's timeline, citations, prompt context
+GET    /health
+```
+
+Sessions are stored under `./data/sessions` (override with `OCCURALOG_DATA_DIR`).
+The original export is kept byte-for-byte, because citations point at verbatim
+messages.
 
 ---
 
@@ -93,12 +144,15 @@ occuralog/
 
 This library is in early experimental development. Everything is being built in public.
 
-- [ ] Core ingestion layer
 - [x] WhatsApp export parser (Python v0.1)
 - [x] Per-order timelines + open-delay detection
+- [x] HTTP API — sessions, ingest, order endpoints
+- [x] Session store on disk (verbatim export + events)
+- [x] Reply-to-order attribution (local model, opt-in, kept apart from explicit matches)
+- [x] Static demo site, diffed against `timeline.py` in CI
 - [ ] Excel parser
 - [ ] PostgreSQL event store
-- [ ] Extraction pipeline (rule-based + LLM fallback)
+- [ ] LLM fallback for messages the rules leave as `unknown`
 - [ ] Anomaly detection (statistical baseline)
 - [ ] Natural language query interface
 
@@ -118,7 +172,7 @@ If you work in manufacturing, construction, logistics, supply chain, or any doma
 
 Real problems from real domains directly shape what gets built next. Every contribution — a parser for a format you have encountered, a domain-specific extraction schema, a use case you want to test against — is welcome.
 
-[Open an issue](https://github.com/kashaffatimajaffrey-design/occuralog/issues) or reach out directly.
+[Open an issue](https://github.com/occurisai/occuralog/issues) or reach out directly.
 
 ---
 
@@ -136,7 +190,7 @@ This project is being documented as a public experimental case study.
 **Kashaf Fatima**  
 Founder & Lead AI Engineer, Occuris AI
 
-[LinkedIn](https://www.linkedin.com/in/kashaf-fatima-jaffri67) · [GitHub](https://github.com/kashaffatimajaffrey-design) · [Substack](https://kashaf00.substack.com/?r=6dy1rv&utm_campaign=pub-share-checklist)
+[LinkedIn](https://www.linkedin.com/in/kashaf-fatima-jaffri67) · [GitHub](https://github.com/kashaff-codes) · [Substack](https://kashaf00.substack.com/?r=6dy1rv&utm_campaign=pub-share-checklist)
 
 ---
 

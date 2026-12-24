@@ -4,7 +4,7 @@ occuralog.parser
 WhatsApp export parser — v0.1
 
 Parses a WhatsApp group export (.txt) into structured, timestamped JSON events.
-Rule-based classification covers ~60% of cases. Unclassified messages are logged
+Rule-based keyword classification. Messages no rule matches are logged
 as event_type: "unknown" for LLM fallback in a future pipeline stage.
 
 Usage:
