@@ -114,6 +114,25 @@ class TestDeliveryLog:
         rods = events[3]
         assert rods["order_numbers"] == [] and "Welding rods" in rods["text"]
 
+    @pytest.mark.parametrize(
+        "cell, orders",
+        [("PO-2025-118", ["118"]), ("4821 / 4910", []), ("ORD-4821", ["4821"]), ("4821-4821", ["4821"])],
+    )
+    def test_an_order_cell_with_several_numbers_is_not_split_into_orders(self, tmp_path, cell, orders):
+        path = tmp_path / "log.csv"
+        path.write_text(f"Date,PO No,Status\n2025-01-02,{cell},ok\n", encoding="utf-8")
+        parser = ExcelParser(str(path))
+        event = parser.parse()[0]
+        assert event["order_numbers"] == orders
+        assert parser.stats["sheets"][0]["rows_with_ambiguous_order"] == (0 if orders else 1)
+
+    def test_cells_right_of_the_header_are_kept_and_classified(self, tmp_path):
+        path = tmp_path / "log.csv"
+        path.write_text("Date,Order,Status\n01/11/2025,4821,ok,EXTRA NOTE delayed\n", encoding="utf-8")
+        event = ExcelParser(str(path)).parse()[0]
+        assert event["text"] == "Order: 4821; Status: ok; Column 4: EXTRA NOTE delayed"
+        assert event["event_types"] == ["delivery_delay"]
+
     def test_sender_falls_back_to_file_and_sheet_when_there_is_no_author_column(self, tmp_path):
         path = tmp_path / "log.csv"
         path.write_text("Date,Order,Status\n2025-01-02,4100,Dispatched\n", encoding="utf-8")
@@ -276,6 +295,30 @@ class TestAddSource:
         assert response.status_code == 422
         meta = client.get(f"/sessions/{session_id}").json()
         assert "sources" not in meta and meta["event_count"] == 192
+
+    def test_the_same_file_twice_is_refused(self, client, session_id):
+        assert self._upload(client, session_id, VENDOR_CSV).status_code == 201
+        again = self._upload(client, session_id, VENDOR_CSV)
+        assert again.status_code == 409
+        assert client.get(f"/sessions/{session_id}").json()["event_count"] == 192 + 6
+
+    def test_a_sheet_added_during_resolve_is_not_lost(self, client, session_id, monkeypatch):
+        from occuralog import api, store
+
+        def slow_annotate(events):
+            # A sheet arrives while the model pass is running.
+            with VENDOR_CSV.open("rb") as fh:
+                store.add_source(session_id, VENDOR_CSV.name, fh.read())
+            for event in events:
+                event["attribution"] = "explicit" if event.get("order_numbers") else "unattributed"
+            return {"total_events": len(events)}
+
+        monkeypatch.setattr(api, "annotate", slow_annotate)
+        assert client.post(f"/sessions/{session_id}/resolve").status_code == 200
+        events = store.load_events(session_id)
+        assert len(events) == 192 + 6
+        assert sum(1 for e in events if e.get("source") == "excel") == 6
+        assert all("attribution" in e for e in events)
 
     def test_bad_date_order_is_refused(self, client, session_id):
         assert self._upload(client, session_id, VENDOR_CSV, date_order="YMD").status_code == 422

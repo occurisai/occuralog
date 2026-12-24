@@ -124,6 +124,33 @@ def has_open_delay(timeline: list[dict]) -> bool:
     return last_dispatch_index < last_delay_index
 
 
+def open_delay_uncertain(timeline: list[dict]) -> bool:
+    """
+    True when has_open_delay's verdict depends on an ordering the data does not fix.
+
+    A sheet row with a date but no time of day sorts at midnight. Its real
+    position among that day's timed messages is unknown, so placing it at the
+    end of the day instead is just as defensible. If the verdict changes when
+    every date-only event is moved to the end of its day, the verdict is a
+    product of where midnight was chosen, not of the data, and is flagged.
+
+    Not part of the open-delay rule itself, and not ported to demo.js: the
+    demo's data has no date-only events.
+    """
+    if not any(e.get("timestamp_precision") == "date" for e in timeline):
+        return False
+
+    def end_of_day_key(item: tuple[int, dict]) -> tuple:
+        index, event = item
+        stamp = event.get("timestamp")
+        if stamp and event.get("timestamp_precision") == "date":
+            stamp = stamp[:10] + "T23:59:59.999999"
+        return (stamp is None, stamp or "", index)
+
+    moved = [event for _, event in sorted(enumerate(timeline), key=end_of_day_key)]
+    return has_open_delay(moved) != has_open_delay(timeline)
+
+
 def order_numbers(events: list[dict], include_inferred: bool = False) -> list[str]:
     """Every distinct order number appearing in the event stream, sorted."""
     found: set[str] = set()
@@ -259,6 +286,8 @@ def order_detail(
     timeline = build_timeline(events, order_no, include_inferred=include_inferred)
     summary = summarise_order(events, order_no)
     summary["includes_inferred"] = include_inferred
+    # Beside open_delay, which it qualifies: see open_delay_uncertain.
+    summary["open_delay_uncertain"] = open_delay_uncertain(build_timeline(events, order_no))
     return {
         **summary,
         "timeline": timeline,

@@ -190,7 +190,13 @@ closes it.
   day-first by default (`date_order="MDY"` for month-first sheets); a date that
   is invalid in that order is not silently flipped.
 - A date with no time sorts at midnight and is marked
-  `timestamp_precision: "date"`.
+  `timestamp_precision: "date"`. Its real place among that day's timed messages
+  is unknown, so when an order's open-delay verdict would flip if those rows
+  sat at the end of the day instead, the order is flagged
+  `open_delay_uncertain` and answers say so, rather than picking one.
+- An order cell holding several numbers (`PO-2025-118`) gives the row no order
+  unless only one non-year number is left; ambiguous rows are counted.
+- The same file added twice is refused, rather than doubling every row.
 - Every row keeps `source_ref` (file, sheet, row number as Excel shows it), and
   citations carry it, so a cited row can be found in the original file.
 - Sheet rows are never sent to the reply-attribution model: a row is not a reply
@@ -212,8 +218,9 @@ What it does not do:
 - **It never answers without citing.** Each `[n]` resolves to a verbatim
   message or sheet row in `citations`. The text is read back out of the
   timeline, never restated.
-- **It does not guess at missing orders.** An order number that is not in the
-  data is said to be missing.
+- **It does not guess at missing orders.** A number counts as an order when the
+  data has that order or the question calls it one ("order 9999"); an order
+  that is not in the data is said to be missing. "Delayed in 2025" is a year.
 - **The model is opt-in and checked.** With `use_model=True` (or `--model`), a
   local Ollama model writes single-order answers from the numbered timeline. An
   answer that cites a message that does not exist, or cites nothing, is thrown

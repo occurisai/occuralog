@@ -58,20 +58,24 @@ from occuralog.timeline import (
     build_prompt_context,
     build_timeline,
     has_open_delay,
-    list_orders,
+    open_delay_uncertain,
     order_numbers,
 )
 
 ORDER_IN_QUESTION = re.compile(r"(?<!\d)(\d{3,5})(?!\d)")
-YEAR = re.compile(r"^(19|20)\d\d$")
+# A number the question explicitly calls an order: "order 9999", "#9999", "PO 9999".
+NAMED_ORDER = re.compile(r"(?:\border|\bpo|\bjob|#)\s*(?:no\.?|number)?\s*#?\s*(\d{3,5})(?!\d)", re.IGNORECASE)
 
 # Words that name an event type in a question. English and Roman Urdu, as an
 # ops manager would ask it. Matched on word boundaries.
 EVENT_WORDS = {
     "delivery_delay": ["delay", "delays", "delayed", "late", "stuck", "atka", "atki", "ruka", "ruki"],
-    "material_shortage": ["shortage", "shortages", "short", "khatam", "out of stock"],
+    # Not "short": "short summary of 4821" is not a question about shortages.
+    "material_shortage": ["shortage", "shortages", "khatam", "out of stock"],
     "quality_rejection": ["rejection", "rejections", "rejected", "reject", "rework", "ncr", "defect", "defects", "quality"],
-    "dispatch_confirmation": ["dispatch", "dispatched", "shipped", "delivered", "delivery", "deliveries", "bheja"],
+    # Not "delivery": "late delivery" is a delay, and would otherwise also
+    # search for every dispatch.
+    "dispatch_confirmation": ["dispatch", "dispatched", "shipped", "delivered", "bheja"],
     "production_status": ["production", "fabrication", "progress"],
     "payment_event": ["payment", "payments", "paid", "advance", "invoice", "paisa", "paise"],
     "safety_incident": ["safety", "injury", "injuries", "accident", "accidents", "incident", "incidents"],
@@ -83,8 +87,13 @@ EVENT_WORDS = {
 # Cues that a delay question is about now ("which orders are delayed?"),
 # rather than history ("which orders ever had a delay?"). With neither, a
 # delay question is read as about now: that is what a manager asking means.
-NOW_CUES = ["now", "currently", "still", "open", "abhi", "pending", "are delayed", "is delayed", "hain", "hai"]
-HISTORY_CUES = ["had", "ever", "history", "past", "kab kab", "pehle", "previously", "happened"]
+# Strong cues win outright. Otherwise a history cue wins, so "delay hua tha"
+# (past tense) is not read as "delayed now" just because it also says "hai".
+STRONG_NOW_CUES = ["now", "currently", "still", "open", "abhi", "pending", "right now"]
+HISTORY_CUES = [
+    "had", "ever", "history", "past", "kab kab", "pehle", "previously", "happened",
+    "was", "were", "tha", "thi", "thay", "hua", "hui", "huay",
+]
 
 TYPE_NAMES = {
     "delivery_delay": "a delay",
@@ -155,23 +164,23 @@ def _quote(event: dict, limit: int = 120) -> str:
 def route(question: str, events: list[dict]) -> dict:
     """Decide what kind of question this is. Pure, so it can be tested alone."""
     text = question.lower()
-    numbers = ORDER_IN_QUESTION.findall(question)
     known = set(order_numbers(events, include_inferred=True))
     types = mentioned_types(question)
 
-    if numbers:
-        found = [n for n in numbers if n in known]
-        missing = [n for n in numbers if n not in known]
-        if found:
-            # "what happened to 4821 in 2025": a year beside a real order is a
-            # year, not a second order that does not exist.
-            missing = [n for n in missing if not YEAR.match(n)]
+    # A number is an order when the data has that order, or when the question
+    # calls it one ("order 9999"). Any other number — "in 2025", "100 days" —
+    # is just a number.
+    named = set(NAMED_ORDER.findall(question))
+    numbers = list(dict.fromkeys(ORDER_IN_QUESTION.findall(question)))
+    found = [n for n in numbers if n in known]
+    missing = [n for n in numbers if n not in known and n in named]
+    if found or missing:
         return {"kind": "order", "orders": found, "missing_orders": missing, "types": types}
 
     if "delivery_delay" in types:
+        strong_now = any(_has_word(text, cue) for cue in STRONG_NOW_CUES)
         history = any(_has_word(text, cue) for cue in HISTORY_CUES)
-        now = any(_has_word(text, cue) for cue in NOW_CUES)
-        if now or not history:
+        if strong_now or not history:
             return {"kind": "open_delays", "types": types}
 
     if types:
@@ -243,6 +252,13 @@ def _order_story(events, order_no, types, include_inferred, citer) -> list[str]:
     else:
         sentences.append("No delay is recorded for it.")
 
+    if open_delay_uncertain(timeline):
+        sentences.append(
+            "That depends on the order of same-day entries: a spreadsheet row here has a date "
+            "but no time, and placed at the end of its day instead of the start, the answer "
+            "would be the opposite."
+        )
+
     for event_type in types:
         if event_type == DELAY_EVENT:
             continue
@@ -291,15 +307,25 @@ def _answer_order(events, routed, include_inferred) -> dict:
 
 def _answer_open_delays(events, include_inferred) -> dict:
     citer = _Citer()
-    open_orders = []
-    for summary in list_orders(events):
-        timeline = build_timeline(events, summary["order_no"], include_inferred=include_inferred)
+    open_orders, uncertain = [], []
+    # Every order this answer can see — including, with include_inferred, orders
+    # known only by inference — so it agrees with the single-order answer.
+    for order_no in order_numbers(events, include_inferred=include_inferred):
+        timeline = build_timeline(events, order_no, include_inferred=include_inferred)
         if has_open_delay(timeline):
-            open_orders.append((summary["order_no"], timeline))
+            open_orders.append((order_no, timeline))
+        if open_delay_uncertain(timeline):
+            uncertain.append(order_no)
+    # Most recent delay first.
+    open_orders.sort(
+        key=lambda item: item[1][_last_index(item[1], DELAY_EVENT)].get("timestamp") or "",
+        reverse=True,
+    )
 
     if not open_orders:
         answer = "No order has an open delay: every recorded delay is followed by a dispatch or arrival."
-        return {"answer": answer, "citations": [], "warnings": []}
+        warnings = [f"for order {o}, that depends on where an untimed spreadsheet row falls in its day" for o in uncertain]
+        return {"answer": answer, "citations": [], "warnings": warnings}
 
     parts = []
     for order_no, timeline in open_orders:
@@ -313,7 +339,13 @@ def _answer_open_delays(events, include_inferred) -> dict:
         f"{count} order{'s have' if count != 1 else ' has'} an open delay, meaning the latest delay "
         f"has no dispatch or arrival after it: " + "; ".join(parts) + "."
     )
-    return {"answer": answer, "citations": citer.citations, "warnings": []}
+    warnings = []
+    if uncertain:
+        warnings.append(
+            f"the open-delay verdict for order{'s' if len(uncertain) > 1 else ''} {', '.join(uncertain)} "
+            "depends on where a dated-but-untimed spreadsheet row falls within its day"
+        )
+    return {"answer": answer, "citations": citer.citations, "warnings": warnings}
 
 
 def _answer_event_search(events, types, include_inferred) -> dict:

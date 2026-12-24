@@ -163,3 +163,11 @@ def test_landing_page_figures_match_the_evaluator(report):
     delay = report["classification"]["per_type"]["delivery_delay"]["precision"] * 100
     assert f"{exact:.1f}% of messages get exactly the right set" in page
     assert f"weakest at {delay:.1f}% precision" in page
+
+
+def test_a_type_the_parser_never_finds_scores_zero_in_macro_f1():
+    events = [{"event_types": ["delivery_delay"]}, {"event_types": ["unknown"]}]
+    gold = [_gold(["delivery_delay"]), _gold(["safety_incident"])]
+    scored = score_classification(events, gold)
+    assert scored["per_type"]["safety_incident"]["f1"] == 0.0
+    assert scored["macro_f1"] == 0.5

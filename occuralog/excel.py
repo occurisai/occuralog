@@ -172,9 +172,25 @@ def parse_cell_date(value, date_order: str = "DMY") -> tuple[str | None, str | N
         return None, None
 
 
-def _orders_in(value) -> list[str]:
-    text = _cell_text(value)
-    return ORDER_IN_CELL.findall(text)
+_YEAR = re.compile(r"^(19|20)\d\d$")
+
+
+def _order_in(value) -> tuple[list[str], bool]:
+    """
+    (order numbers, ambiguous) for an order cell.
+
+    "4821", 4821.0 and "ORD-4821" all read as 4821. A cell holding more than
+    one candidate, like "PO-2025-118", is ambiguous: a year-looking number is
+    set aside, and if exactly one candidate is left it is used. Otherwise the
+    row gets no order rather than a guessed one, and is counted.
+    """
+    found = ORDER_IN_CELL.findall(_cell_text(value))
+    if len(found) <= 1:
+        return found, False
+    candidates = [n for n in found if not _YEAR.match(n)]
+    if len(set(candidates)) == 1:
+        return candidates[:1], False
+    return [], True
 
 
 # ---------------------------------------------------------------------------
@@ -316,9 +332,16 @@ class ExcelParser:
         sender_col = next((c for c, r in roles.items() if r == "sender"), None)
 
         events = []
-        skipped = {"rows_blank": 0, "rows_without_date": 0, "rows_with_unreadable_date": 0}
+        skipped = {
+            "rows_blank": 0,
+            "rows_without_date": 0,
+            "rows_with_unreadable_date": 0,
+            "rows_with_ambiguous_order": 0,
+        }
         for offset, row in enumerate(rows[header_index + 1:], start=header_index + 2):
             cells = list(row) + [None] * (len(headers) - len(row))
+            # Cells right of the last header are kept, as "Column N".
+            names = headers + [""] * (len(cells) - len(headers))
             if all(_cell_text(c) == "" for c in cells):
                 skipped["rows_blank"] += 1
                 continue
@@ -335,20 +358,25 @@ class ExcelParser:
             # Every non-empty column except the date goes into the text, in
             # sheet order, so the event says what the row says.
             parts = []
-            for column, value in enumerate(cells[: len(headers)]):
+            for column, value in enumerate(cells):
                 if column == date_col:
                     continue
                 shown = _cell_text(value)
                 if shown:
-                    parts.append(f"{headers[column] or f'Column {column + 1}'}: {shown}")
+                    parts.append(f"{names[column] or f'Column {column + 1}'}: {shown}")
             text = "; ".join(parts)
 
             if order_col is not None:
-                order_numbers = _orders_in(cells[order_col])
+                order_numbers, ambiguous = _order_in(cells[order_col])
+                skipped["rows_with_ambiguous_order"] += ambiguous
             else:
                 order_numbers = extract_order_numbers(text)
 
-            text_cols = [c for c, r in roles.items() if r == "text"]
+            # Status/remarks columns, plus any column with no header: an
+            # unlabelled column beside the data is usually someone's note.
+            text_cols = [c for c, r in roles.items() if r == "text"] + [
+                c for c in range(len(cells)) if not names[c] and c not in roles
+            ]
             classify_on = (
                 " ".join(_cell_text(cells[c]) for c in text_cols)
                 if text_cols

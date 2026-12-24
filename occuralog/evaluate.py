@@ -112,7 +112,11 @@ def _ratio(numerator: int, denominator: int) -> float | None:
 
 
 def _f1(precision: float | None, recall: float | None) -> float | None:
-    if precision is None or recall is None or precision + recall == 0:
+    if recall is None:
+        return None  # nothing to find: undefined
+    if not recall:
+        return 0.0  # something to find and none found, whether or not it predicted any
+    if precision is None or precision + recall == 0:
         return None
     return round(2 * precision * recall / (precision + recall), 3)
 

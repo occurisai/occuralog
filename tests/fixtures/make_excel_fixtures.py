@@ -29,7 +29,7 @@ TRACKER_ROWS = [
     [3201, None, datetime(2024, 1, 8, 15, 45), "Material received", "Unloading done", "Ahmed Raza", None],
     [3401, "Lucky Cement", datetime(2024, 4, 2), "Delayed", "Fabrication 3 days behind, welder sick. Client told 13 April", "Tariq Usman", datetime(2024, 4, 10)],
     [3401, None, datetime(2024, 4, 13, 10, 0), "Dispatched", "Delivered to client site", "Farhan Malik", None],
-    [4821.0, "Fauji Cement", "11/11/2025", "Delayed", "Hamza Steel truck breakdown on GT Road", "Farhan Malik", None],
+    [4821.0, "Fauji Cement", "11/11/2025 9:30 AM", "Delayed", "Hamza Steel truck breakdown on GT Road", "Farhan Malik", None],
     ["ORD-4821", None, "11/11/2025 3:45 PM", "Material received", "Production resumed", "Ahmed Raza", None],
     [4910, "Engro", datetime(2025, 12, 5), "Painting delay", "Risk to 18 Dec target", "Ahmed Raza", datetime(2025, 12, 18)],
     [4910, None, datetime(2025, 12, 18), "Dispatched", "Cleared before winter shutdown", "Farhan Malik", None],

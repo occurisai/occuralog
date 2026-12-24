@@ -70,14 +70,39 @@ class TestRoute:
         assert route(question, events)["kind"] == kind
 
     def test_order_numbers_not_in_the_data_are_reported_missing(self, events):
-        routed = route("compare 4821 and 9999", events)
+        routed = route("compare order 4821 and order #9999", events)
         assert (routed["orders"], routed["missing_orders"]) == (["4821"], ["9999"])
 
-    def test_a_year_beside_an_order_is_not_reported_as_a_missing_order(self, events):
-        routed = route("what happened to 4821 in 2025", events)
-        assert routed["orders"] == ["4821"] and routed["missing_orders"] == []
-        # Alone, it is still said not to be an order in the data.
+    @pytest.mark.parametrize(
+        "question, kind",
+        [
+            ("what happened to 4821 in 2025", "order"),
+            ("which orders were delayed in 2025?", "event_search"),
+            ("orders delayed for more than 100 days?", "open_delays"),
+        ],
+    )
+    def test_a_plain_number_is_not_an_order(self, events, question, kind):
+        routed = route(question, events)
+        assert routed["kind"] == kind
+        assert routed.get("missing_orders", []) == []
+        # Called an order, it is said not to be in the data.
         assert route("order 2025?", events)["missing_orders"] == ["2025"]
+
+    @pytest.mark.parametrize(
+        "question, kind",
+        [
+            ("kaun se orders mein delay hua tha?", "event_search"),
+            ("kaun se orders abhi delay hain jo pehle bhi hue?", "open_delays"),
+        ],
+    )
+    def test_tense(self, events, question, kind):
+        assert route(question, events)["kind"] == kind
+
+    def test_late_delivery_is_a_delay_not_a_dispatch_search(self, events):
+        assert route("which orders had a late delivery?", events)["types"] == ["delivery_delay"]
+
+    def test_short_is_not_shortage(self, events):
+        assert route("short summary of 4821", events)["types"] == []
 
     def test_short_words_do_not_match_inside_longer_ones(self, events):
         # "late" must not fire on "plate", "rate" on "separate".
@@ -177,6 +202,41 @@ class TestFleetAnswers:
 # ---------------------------------------------------------------------------
 # Model answers: checked before they are used
 # ---------------------------------------------------------------------------
+class TestUncertainOrdering:
+    def _events(self, row_text):
+        return [
+            {"timestamp": "2025-11-11T15:00:00", "sender": "a", "text": "order 4821 truck late",
+             "event_types": ["delivery_delay"], "order_numbers": ["4821"]},
+            {"timestamp": "2025-11-11T00:00:00", "timestamp_precision": "date", "sender": "sheet",
+             "text": row_text, "event_types": ["dispatch_confirmation"], "order_numbers": ["4821"],
+             "source": "excel", "source_ref": {"file": "f.xlsx", "sheet": "S", "row": 2}},
+        ]
+
+    def test_same_day_untimed_row_is_flagged_not_decided(self):
+        events = self._events("Order: 4821; Status: Delivered")
+        single = ask(events, "where is order 4821?")
+        assert "depends on the order of same-day entries" in single["answer"]
+        fleet = ask(events, "which orders are delayed?")
+        assert any("4821" in w and "untimed" in w for w in fleet["warnings"])
+        from occuralog.timeline import order_detail
+        assert order_detail(events, "4821")["open_delay_uncertain"] is True
+
+    def test_timed_entries_are_not_flagged(self):
+        events = self._events("Order: 4821; Status: Delivered")
+        events[1].update(timestamp="2025-11-11T16:00:00", timestamp_precision="datetime")
+        assert "same-day" not in ask(events, "where is order 4821?")["answer"]
+
+    def test_delay_answers_include_orders_known_only_by_inference(self):
+        events = [
+            {"timestamp": "2025-01-01T09:00:00", "sender": "a", "text": "truck nahi aaya",
+             "event_types": ["delivery_delay"], "order_numbers": [],
+             "attribution": "inferred", "inferred_order_numbers": ["7777"]},
+        ]
+        single = ask(events, "where is order 7777?", include_inferred=True)
+        fleet = ask(events, "which orders are delayed?", include_inferred=True)
+        assert "open delay" in single["answer"] and fleet["orders"] == ["7777"]
+
+
 class TestModelAnswers:
     @pytest.mark.parametrize(
         "answer, ok",

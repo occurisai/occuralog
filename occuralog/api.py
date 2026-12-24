@@ -34,7 +34,7 @@ from pydantic import BaseModel, Field
 
 from occuralog import store
 from occuralog.ask import ask
-from occuralog.store import EmptyExport, SessionNotFound, UnsupportedSource
+from occuralog.store import DuplicateSource, EmptyExport, SessionNotFound, UnsupportedSource
 from occuralog.resolve import OllamaUnavailable, annotate
 from occuralog.timeline import list_orders, order_detail, order_numbers
 
@@ -158,6 +158,8 @@ async def add_source(
         return store.add_source(session_id, file.filename or "sheet.xlsx", raw, sheet, date_order)
     except SessionNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DuplicateSource as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except UnsupportedSource as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -194,7 +196,7 @@ def resolve_attributions(session_id: str) -> dict:
             ),
         ) from exc
 
-    store.save_events(session_id, events)
+    store.save_resolved(session_id, events)
     return store.update_meta(session_id, attribution=stats)
 
 
