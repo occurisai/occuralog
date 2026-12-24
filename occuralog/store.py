@@ -10,6 +10,11 @@ three things to disk under the session's directory:
     events.json  parser output
     meta.json    session metadata and parser stats
 
+A session can then take more sources — an Excel order tracker, a CSV delivery
+log — with add_source. Each is kept verbatim under sources/, and its rows are
+appended to events.json after the chat, so the chat stays one contiguous
+sequence for thread-context attribution.
+
 The source export is kept because citations point at verbatim messages. If the
 raw text is discarded there is no longer anything to check an answer against.
 
@@ -20,15 +25,20 @@ Set OCCURALOG_DATA_DIR to relocate it; the default is ./data/sessions.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import threading
 import re
 import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from occuralog.excel import ExcelParser, SheetError
 from occuralog.parser import WhatsAppParser
+
+SHEET_SUFFIXES = (".xlsx", ".xlsm", ".csv")
 
 SESSION_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 
@@ -118,6 +128,80 @@ def create_session(filename: str, raw_bytes: bytes) -> dict:
         raise
 
 
+class UnsupportedSource(ValueError):
+    """An added source could not be read as a sheet."""
+
+
+class DuplicateSource(ValueError):
+    """This exact file has already been added to the session."""
+
+
+# Serialises read-modify-write of one session's events within this process.
+# Without it, a sheet added while /resolve is waiting on the model would be
+# overwritten when resolve saves the events it loaded before the sheet arrived.
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def session_lock(session_id: str) -> threading.Lock:
+    with _locks_guard:
+        return _locks.setdefault(session_id, threading.Lock())
+
+
+def add_source(
+    session_id: str, filename: str, raw_bytes: bytes, sheet: str | None = None, date_order: str = "DMY"
+) -> dict:
+    """
+    Add an Excel or CSV file to an existing session and return the updated metadata.
+
+    The file is stored byte-for-byte, its rows become events appended after the
+    existing ones, and the parse stats go into meta.json under "sources". A file
+    that yields no rows raises UnsupportedSource and leaves the session as it was.
+    """
+    with session_lock(session_id):
+        return _add_source(session_id, filename, raw_bytes, sheet, date_order)
+
+
+def _add_source(session_id, filename, raw_bytes, sheet, date_order) -> dict:
+    meta = get_meta(session_id)
+    name = Path(filename or "sheet.xlsx").name
+    digest = hashlib.sha256(raw_bytes).hexdigest()
+    for existing in meta.get("sources") or []:
+        if existing.get("sha256") == digest:
+            raise DuplicateSource(
+                f"This file was already added as {existing['stored_as']}; adding it again "
+                "would put every row on the timelines twice."
+            )
+    if Path(name).suffix.lower() not in SHEET_SUFFIXES:
+        raise UnsupportedSource(f"Expected an .xlsx or .csv file, got {name!r}.")
+
+    try:
+        parser = ExcelParser(name, sheet=sheet, date_order=date_order, raw=raw_bytes)
+        new_events = parser.parse()
+    except (SheetError, ValueError) as exc:
+        raise UnsupportedSource(str(exc)) from exc
+    if not new_events:
+        raise UnsupportedSource(
+            f"No dated rows were found in {name}. Rows need a readable date to go on a timeline."
+        )
+
+    sources = meta.get("sources") or []
+    stored_as = f"sources/{len(sources) + 1:02d}_{name}"
+    directory = _session_dir(session_id)
+    (directory / "sources").mkdir(exist_ok=True)
+    (directory / stored_as).write_bytes(raw_bytes)
+    for event in new_events:
+        event["source_ref"]["stored_as"] = stored_as
+
+    save_events(session_id, load_events(session_id) + new_events)
+    sources.append(
+        {"filename": name, "stored_as": stored_as, "sha256": digest, "added_at": _now(), "stats": parser.stats}
+    )
+    return update_meta(
+        session_id, sources=sources, event_count=meta.get("event_count", 0) + len(new_events)
+    )
+
+
 def get_meta(session_id: str) -> dict:
     path = _session_dir(session_id) / "meta.json"
     if not path.exists():
@@ -140,6 +224,23 @@ def save_events(session_id: str, events: list[dict]) -> None:
     (directory / "events.json").write_text(
         json.dumps(events, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+
+
+def save_resolved(session_id: str, resolved: list[dict]) -> None:
+    """
+    Save events after an attribution pass, keeping anything added meanwhile.
+
+    `resolved` is the event list as loaded before the pass, now annotated.
+    Sources are only ever appended, so events past its length arrived during
+    the pass; they are kept, with the attribution a sheet row always gets.
+    """
+    with session_lock(session_id):
+        current = load_events(session_id)
+        for event in current[len(resolved):]:
+            event.setdefault("attribution", "explicit" if event.get("order_numbers") else "unattributed")
+            event.setdefault("inferred_order_numbers", [])
+            event.setdefault("inference", None)
+        save_events(session_id, resolved + current[len(resolved):])
 
 
 def update_meta(session_id: str, **fields) -> dict:

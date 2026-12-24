@@ -9,13 +9,13 @@
 <meta property="og:title" content="Occuralog — where is my order?">
 <meta property="og:description" content="Turns a WhatsApp group export into a per-order timeline.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://kashaffatimajaffrey-design.github.io/occuralog/">
-<meta property="og:image" content="https://kashaffatimajaffrey-design.github.io/occuralog/assets/og.png">
+<meta property="og:url" content="https://occurisai.github.io/occuralog/">
+<meta property="og:image" content="https://occurisai.github.io/occuralog/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://kashaffatimajaffrey-design.github.io/occuralog/assets/og.png">
-<link rel="canonical" href="https://kashaffatimajaffrey-design.github.io/occuralog/">
+<meta name="twitter:image" content="https://occurisai.github.io/occuralog/assets/og.png">
+<link rel="canonical" href="https://occurisai.github.io/occuralog/">
 <meta name="theme-color" content="#0a0612">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0612'/%3E%3Ctext x='32' y='46' font-family='Arial,Helvetica,sans-serif' font-size='40' text-anchor='middle' fill='%23b14eff'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
 
@@ -37,7 +37,7 @@
     <a href="#architecture">Architecture</a>
     <a href="#status">Status</a>
     <a href="#contribute">Contribute</a>
-    <a href="https://github.com/kashaffatimajaffrey-design/occuralog">GitHub</a>
+    <a href="https://github.com/occurisai/occuralog">GitHub</a>
   </div>
 </nav>
 
@@ -57,7 +57,7 @@
 
     <div class="buttons">
       <a class="btn btn-primary" href="#demo">Try the demo</a>
-      <a class="btn btn-secondary" href="https://github.com/kashaffatimajaffrey-design/occuralog">View on GitHub</a>
+      <a class="btn btn-secondary" href="https://github.com/occurisai/occuralog">View on GitHub</a>
     </div>
 
     <div class="hero-meta">
@@ -141,8 +141,10 @@
         </p>
         <p class="muted small">
           That is the whole public surface today: a rule-based WhatsApp parser, per-order timelines,
-          an open-delay rule, and an HTTP API around them. Ingestion of other formats, durable
-          storage, and natural-language querying are not built yet.
+          an open-delay rule, an opt-in local-model pass that attaches replies to the order under
+          discussion, an Excel/CSV parser whose rows join the same timelines, and an HTTP API that
+          stores each upload as a session on disk, and plain-language questions answered with a
+          citation for every claim. A database is not built yet.
         </p>
       </div>
       <div class="code-block">
@@ -171,9 +173,9 @@ parser.<span class="fn">summary</span>()
       <div class="pipe-step"><span class="pipe-num">01</span><span class="pipe-name">Parsing</span><span class="pipe-desc">Normalise the export, handle malformed lines</span><span class="pipe-tech done">built</span></div>
       <div class="pipe-step"><span class="pipe-num">02</span><span class="pipe-name">Extraction</span><span class="pipe-desc">Unstructured text → structured JSON events</span><span class="pipe-tech done">built · rule-based</span></div>
       <div class="pipe-step"><span class="pipe-num">03</span><span class="pipe-name">Timelines</span><span class="pipe-desc">Per-order ordering, open-delay detection</span><span class="pipe-tech done">built</span></div>
-      <div class="pipe-step"><span class="pipe-num">04</span><span class="pipe-name">Storage</span><span class="pipe-desc">Durable event log + semantic index</span><span class="pipe-tech">not built</span></div>
+      <div class="pipe-step"><span class="pipe-num">04</span><span class="pipe-name">Storage</span><span class="pipe-desc">Each upload kept as a session: the verbatim export plus its events, as JSON files</span><span class="pipe-tech done">built · files, no database</span></div>
       <div class="pipe-step"><span class="pipe-num">05</span><span class="pipe-name">Detection</span><span class="pipe-desc">Anomaly and pattern recognition over the stream</span><span class="pipe-tech">not built</span></div>
-      <div class="pipe-step"><span class="pipe-num">06</span><span class="pipe-name">Query</span><span class="pipe-desc">Natural language → structured answer</span><span class="pipe-tech">not built</span></div>
+      <div class="pipe-step"><span class="pipe-num">06</span><span class="pipe-name">Query</span><span class="pipe-desc">Plain-language question → answer, every claim citing a message</span><span class="pipe-tech done">built · rules, model opt-in</span></div>
     </div>
 
     <h3>Where it's going: syncretic by design</h3>
@@ -213,7 +215,10 @@ parser.<span class="fn">summary</span>()
       it as a delay event. Everything the rules miss is emitted as <em>unknown</em> rather than
       guessed at, for a later LLM pass. The rules fire on most messages in the synthetic fixture,
       but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether
-      the label was right. No labelled ground truth exists yet, so no accuracy figure is published here.
+      the label was right. So all 192 messages are now hand-labelled and the parser is scored against
+      them: 67.7% of messages get exactly the right set of event types, and the delay rule is the
+      weakest at 45.5% precision. Those labels have not yet been reviewed by a person, and they are
+      the same synthetic messages the rules were written against, so real exports will score lower.
     </p>
   </div>
 </section>
@@ -227,20 +232,24 @@ parser.<span class="fn">summary</span>()
       This is early. The parser reads WhatsApp text exports and classifies messages with keyword
       rules in Urdu, Roman Urdu and English; it catches many of them and misses some, and what it
       misses is marked <em>unknown</em>. Per-order timelines and the open-delay rule work and are
-      covered by tests. Storage, search and a natural-language interface are not built.
+      covered by tests. Each upload is stored on disk as a session, with the original export kept
+      verbatim so every cited message can be checked. Questions in plain language are answered
+      with a citation for every claim. A database is not built.
     </p>
     <div class="status-grid">
       <div class="status-item done"><span class="status-dot"></span>WhatsApp export parser (Python v0.1)</div>
       <div class="status-item done"><span class="status-dot"></span>Rule-based extraction — Urdu, Roman Urdu, English</div>
       <div class="status-item done"><span class="status-dot"></span>Per-order timelines + open-delay detection</div>
       <div class="status-item done"><span class="status-dot"></span>HTTP API — sessions, ingest, order endpoints</div>
+      <div class="status-item done"><span class="status-dot"></span>Session store on disk — verbatim export + events</div>
+      <div class="status-item done"><span class="status-dot"></span>Reply-to-order attribution — local model, opt-in, kept apart from explicit matches</div>
       <div class="status-item done"><span class="status-dot"></span>Static demo, diffed against the product in CI</div>
-      <div class="status-item"><span class="status-dot"></span>Excel parser</div>
-      <div class="status-item"><span class="status-dot"></span>Durable event store</div>
+      <div class="status-item done"><span class="status-dot"></span>Excel / CSV parser — sheet rows join the same order timelines</div>
+      <div class="status-item"><span class="status-dot"></span>Database event store (Postgres)</div>
       <div class="status-item"><span class="status-dot"></span>LLM fallback for <em>unknown</em> messages</div>
       <div class="status-item"><span class="status-dot"></span>Anomaly detection (statistical baseline)</div>
-      <div class="status-item"><span class="status-dot"></span>Natural language query interface</div>
-      <div class="status-item"><span class="status-dot"></span>Labelled dataset + published accuracy</div>
+      <div class="status-item done"><span class="status-dot"></span>Plain-language questions — every claim cites a message</div>
+      <div class="status-item done"><span class="status-dot"></span>Labelled dataset + published accuracy (provisional)</div>
       <div class="status-item"><span class="status-dot"></span>MLflow experiment tracking</div>
     </div>
 
@@ -293,7 +302,7 @@ parser.<span class="fn">summary</span>()
       you've encountered, a domain-specific extraction schema, a use case you want to see — every
       contribution moves it.
     </p>
-    <a href="https://github.com/kashaffatimajaffrey-design/occuralog/issues" target="_blank" rel="noopener" class="btn btn-primary">Open an issue →</a>
+    <a href="https://github.com/occurisai/occuralog/issues" target="_blank" rel="noopener" class="btn btn-primary">Open an issue →</a>
   </div>
 </section>
 
@@ -310,7 +319,7 @@ parser.<span class="fn">summary</span>()
       <div class="door">
         <h3>I'm an engineer</h3>
         <p>The parser, the timeline rules and the tests are all in the repository.</p>
-        <p><a class="btn btn-secondary" href="https://github.com/kashaffatimajaffrey-design/occuralog">github.com/occuralog</a></p>
+        <p><a class="btn btn-secondary" href="https://github.com/occurisai/occuralog">github.com/occurisai/occuralog</a></p>
       </div>
     </div>
   </div>
@@ -327,7 +336,7 @@ parser.<span class="fn">summary</span>()
         <div class="contact-links">
           <a class="contact-link" href="mailto:kash.fatima7@gmail.com">kash.fatima7@gmail.com</a>
           <a class="contact-link" href="https://www.linkedin.com/in/kashaf-fatima-jaffri67" target="_blank" rel="noopener">Connect on LinkedIn</a>
-          <a class="contact-link" href="https://github.com/kashaffatimajaffrey-design/occuralog" target="_blank" rel="noopener">github.com/kashaffatimajaffrey-design/occuralog</a>
+          <a class="contact-link" href="https://github.com/occurisai/occuralog" target="_blank" rel="noopener">github.com/occurisai/occuralog</a>
         </div>
       </div>
       <div class="subscribe-box">
@@ -348,7 +357,7 @@ parser.<span class="fn">summary</span>()
   <div class="wrap">
     <nav>
       <a href="https://buttondown.com/kashaf">Blog</a>
-      <a href="https://github.com/kashaffatimajaffrey-design/occuralog">GitHub</a>
+      <a href="https://github.com/occurisai/occuralog">GitHub</a>
       <a href="mailto:kash.fatima7@gmail.com">kash.fatima7@gmail.com</a>
     </nav>
     <p class="muted small">Built under Occuris AI · Karachi · MIT</p>

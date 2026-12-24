@@ -7,8 +7,10 @@ HTTP interface over the parser and timeline modules.
     GET    /sessions                          list sessions, newest first
     GET    /sessions/{sid}                    session metadata
     DELETE /sessions/{sid}                    remove a session
+    POST   /sessions/{sid}/sources            add an Excel (.xlsx) or CSV sheet
     GET    /sessions/{sid}/orders             every order, most recent first
     GET    /sessions/{sid}/orders/{order_no}  timeline, citations, prompt_context
+    POST   /sessions/{sid}/ask                a plain-language question, answered with citations
     GET    /health
 
 The two order endpoints return exactly what occuralog.timeline computes. This
@@ -25,11 +27,14 @@ from __future__ import annotations
 
 import os
 
-from fastapi import APIRouter, FastAPI, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
+from pydantic import BaseModel, Field
+
 from occuralog import store
-from occuralog.store import EmptyExport, SessionNotFound
+from occuralog.ask import ask
+from occuralog.store import DuplicateSource, EmptyExport, SessionNotFound, UnsupportedSource
 from occuralog.resolve import OllamaUnavailable, annotate
 from occuralog.timeline import list_orders, order_detail, order_numbers
 
@@ -126,6 +131,39 @@ def remove_session(session_id: str):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.post("/sessions/{session_id}/sources", status_code=201)
+async def add_source(
+    session_id: str,
+    file: UploadFile = File(...),
+    sheet: str | None = Form(None),
+    date_order: str = Form("DMY"),
+) -> dict:
+    """
+    Add an Excel or CSV sheet (an order tracker, a delivery log) to a session.
+
+    Its rows join the same per-order timelines as the chat. date_order says how
+    to read dates typed as text: "DMY" (default) or "MDY".
+    """
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=422, detail="The uploaded file is empty.")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File is {len(raw) / 1e6:.1f} MB; the limit is {MAX_UPLOAD_BYTES / 1e6:.0f} MB.",
+        )
+    if date_order not in ("DMY", "MDY"):
+        raise HTTPException(status_code=422, detail="date_order must be DMY or MDY.")
+    try:
+        return store.add_source(session_id, file.filename or "sheet.xlsx", raw, sheet, date_order)
+    except SessionNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DuplicateSource as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except UnsupportedSource as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 # ---------------------------------------------------------------------------
 # Orders
 # ---------------------------------------------------------------------------
@@ -158,7 +196,7 @@ def resolve_attributions(session_id: str) -> dict:
             ),
         ) from exc
 
-    store.save_events(session_id, events)
+    store.save_resolved(session_id, events)
     return store.update_meta(session_id, attribution=stats)
 
 
@@ -219,6 +257,36 @@ def get_order(
     detail = order_detail(events, order_no, include_inferred=include_inferred)
     detail["session_id"] = session_id
     return detail
+
+
+class Question(BaseModel):
+    question: str = Field(..., max_length=500)
+    include_inferred: bool = False
+    use_model: bool = Field(
+        False,
+        description=(
+            "Let a local Ollama model write the answer for a single-order question. "
+            "Its citations are checked; if they fail, or the model is unreachable, the "
+            "rules answer is returned with a warning saying why."
+        ),
+    )
+
+
+@router.post("/sessions/{session_id}/ask")
+def ask_question(session_id: str, body: Question) -> dict:
+    """
+    Answer a question about the session, citing the messages behind it.
+
+    Every [n] in `answer` resolves to an entry in `citations` with the verbatim
+    message or sheet row. `kind` says how the question was read; `method` says
+    whether rules or the model wrote the answer.
+    """
+    events = _events_or_404(session_id)
+    result = ask(
+        events, body.question, include_inferred=body.include_inferred, use_model=body.use_model
+    )
+    result["session_id"] = session_id
+    return result
 
 
 app.include_router(router)

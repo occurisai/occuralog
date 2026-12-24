@@ -176,7 +176,7 @@ class TestOrderDetail:
             "session_id", "order_no", "event_count", "last_activity",
             "open_delay", "timeline", "citations", "prompt_context",
             "inferred_event_count", "open_delay_including_inferred",
-            "includes_inferred",
+            "includes_inferred", "open_delay_uncertain",
         }
         assert body["order_no"] == "3500"
         assert body["event_count"] == len(body["timeline"])

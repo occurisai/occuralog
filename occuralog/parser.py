@@ -4,7 +4,7 @@ occuralog.parser
 WhatsApp export parser — v0.1
 
 Parses a WhatsApp group export (.txt) into structured, timestamped JSON events.
-Rule-based classification covers ~60% of cases. Unclassified messages are logged
+Rule-based keyword classification. Messages no rule matches are logged
 as event_type: "unknown" for LLM fallback in a future pipeline stage.
 
 Usage:
@@ -73,6 +73,11 @@ RULES = {
         "bhej diya", "send kar diya", "tracking",
         "truck chal pada", "container clear", "material aa gaya", "material aa gaye",
         "unloading",
+        # English, as order trackers and delivery logs write it. None of these
+        # occur in the WhatsApp fixture, so they change no chat label; they
+        # exist so a sheet row saying "received" closes a delay the same way
+        # "material aa gaya" does.
+        "received", "delivered", "arrived",
     ],
     "production_status": [
         "production resume", "production start", "production band",

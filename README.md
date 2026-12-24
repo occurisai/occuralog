@@ -38,9 +38,40 @@ events = parser.parse()
 parser.summary()
 ```
 
-That is the whole public surface today: a rule-based WhatsApp export parser that
-emits timestamped, classified JSON events. Ingestion, storage, and querying are
-not built yet.
+Then pull one order's story out of it:
+
+```python
+from occuralog.timeline import list_orders, order_detail
+
+list_orders(events)            # every order, most recent activity first, with open_delay
+order_detail(events, "3201")   # that order's messages, oldest first, with numbered citations
+```
+
+Add the Excel order tracker, and its rows land on the same timelines:
+
+```python
+from occuralog.excel import ExcelParser
+
+sheet = ExcelParser("order_tracker.xlsx").parse()   # .xlsx or .csv
+order_detail(events + sheet, "4821")                # chat messages and sheet rows, one timeline
+```
+
+And ask it questions in plain language, English or Roman Urdu. Every claim cites
+the message or sheet row behind it:
+
+```
+$ python -m occuralog.ask export.txt "kaun se orders delayed hain?"
+4 orders have an open delay, meaning the latest delay has no dispatch or arrival
+after it: order 4821 ("order 4821 ka truck nahi aaya abhi tak…" [1]); …
+
+[1] 11/11/2025 9:00 AM — Ahmed Raza: order 4821 ka truck nahi aaya abhi tak. …
+```
+
+That is the public surface today: parsers for WhatsApp exports and Excel/CSV
+sheets, per-order timelines with open-delay detection, an opt-in local-model pass
+that attaches replies to the order being discussed, plain-language questions
+answered with citations, and an HTTP API that keeps each upload as a session on
+disk. A database is not built yet.
 
 The API stays the same regardless of how messy the input is.
 
@@ -49,12 +80,13 @@ The API stays the same regardless of how messy the input is.
 ## Architecture
 
 Occuralog is a Python library. Parsing, classification, and timeline
-derivation all run in process, with no service to deploy.
+derivation all run in process. A small FastAPI app (`occuralog/api.py`) wraps
+them for anyone who wants to upload an export over HTTP.
 
 ### The Algorithm
 
 ```
-Raw Input (WhatsApp export)
+Raw Input (WhatsApp export, Excel / CSV sheet)
         ↓
 Parsing         — normalise format, handle malformed data       (built)
         ↓
@@ -62,9 +94,11 @@ Extraction      — unstructured text → structured JSON events    (built, rule
         ↓
 Timelines       — per-order event ordering, open-delay detection (built)
         ↓
-Storage         — durable event log                             (not built)
+Attribution     — replies → the order under discussion          (built, local model, opt-in)
         ↓
-Query           — natural language → structured answer          (not built)
+Storage         — one session per upload, JSON files on disk     (built, no database)
+        ↓
+Query           — question → answer, every claim cited            (built, rules; model opt-in)
 ```
 
 The algorithm does not change across domains. The extraction rules and schema do.
@@ -74,7 +108,39 @@ A factory floor today. A hospital ward log tomorrow. A construction site RFI tra
 
 Start with rules: if a message contains *delay, nahi aya, late, pending* — classify as a delay event. Everything the rules miss is emitted as `unknown` for a later LLM pass.
 
-The rules currently match a keyword on most messages in the synthetic fixture, but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether the label was correct. No labelled ground truth exists yet, so no accuracy figure is published here.
+The rules match a keyword on most messages in the synthetic fixture, but that is a keyword-match rate, not accuracy — it measures whether a rule fired, not whether the label was correct.
+
+### Measured accuracy
+
+All 192 fixture messages are hand-labelled with their true event types and the
+order each one is about
+([`tests/fixtures/manufacturing_whatsapp_sample.labels.json`](tests/fixtures/manufacturing_whatsapp_sample.labels.json),
+guide in [`docs/labelling.md`](docs/labelling.md)). `python -m occuralog.evaluate`
+scores the parser against them:
+
+<!-- accuracy:start -->
+| What | Figure |
+|---|---|
+| Messages labelled | 192 |
+| Keyword-match rate (a rule fired — not accuracy) | 70.3% |
+| Event type: exact label-set match | 67.7% |
+| Event type: micro precision / recall / F1 | 71.8% / 80.7% / 76.0% |
+| Messages with a real event left `unknown` | 13 of 130 |
+| Chatter given an event type anyway | 18 of 62 |
+| `delivery_delay` precision / recall | 45.5% / 55.6% |
+| Order attribution, explicit regex: precision / recall | 100.0% / 28.1% |
+| Order attribution, reply heuristic with no gate: precision | 78.0% |
+| Open-delay verdict matches gold (explicit attribution) | 26 of 31 orders |
+<!-- accuracy:end -->
+
+Caveats, stated plainly:
+
+- **The labels are a first pass made with an AI assistant and have not yet been
+  reviewed by a person.** Until they are, treat these figures as provisional.
+- **This is the same synthetic data the keyword rules were written against.**
+  These are training-set numbers. Real exports will score lower.
+- A CI test checks this table against the evaluator, so it cannot go stale
+  silently. Refresh it with `python -m occuralog.evaluate --update-readme`.
 
 ### Library Structure
 
@@ -82,10 +148,112 @@ The rules currently match a keyword on most messages in the synthetic fixture, b
 occuralog/
 ├── occuralog/
 │   ├── parser.py         # WhatsApp export -> classified JSON events
-│   └── timeline.py       # per-order timelines + open-delay detection
+│   ├── excel.py          # Excel / CSV sheet rows -> the same events
+│   ├── timeline.py       # per-order timelines, open-delay rule, citations
+│   ├── resolve.py        # attach replies to the order under discussion (Ollama, opt-in)
+│   ├── store.py          # one directory per uploaded export: export.txt, events.json, meta.json
+│   ├── ask.py            # plain-language questions -> cited answers
+│   ├── evaluate.py       # score the parser against hand-labelled ground truth
+│   └── api.py            # HTTP API over the above
+├── assets/ + index.html  # static demo site; demo.js is diffed against timeline.py in CI
 ├── tests/                # fixtures and test suite
 └── output/               # generated events.json
 ```
+
+### Attribution: explicit vs. inferred
+
+Only 43 of the 192 messages in the synthetic fixture say an order number out
+loud. The rest are replies — *"aa gaya bhai. unloading ho rahi hai"* — that a
+person reads in context. `resolve.py` proposes the most recently discussed order
+and asks a local model (Ollama, `llama3.1:8b` by default) only whether the
+message belongs to that thread or is factory-wide chatter.
+
+Inferred attributions are never mixed into explicit ones. They live in
+`inferred_order_numbers`, every event carries `attribution: explicit | inferred |
+unattributed`, and every timeline figure is reported both ways.
+
+### Excel and CSV sheets
+
+An order tracker or vendor delivery log becomes one event per row, with the
+same fields as a chat message, so `build_timeline` puts both on one order's
+timeline. In the fixtures, chat alone leaves order 4821's delay open (the
+"material aa gaya" reply never says 4821); the tracker row "Material received"
+closes it.
+
+- The header row is found even under a title block; columns are matched by
+  name (date, order / PO / job, status / remarks, updated by, …). Columns it
+  does not recognise stay in the row text.
+- Only status and remarks cells are classified, so a Vendor column does not make
+  every row a `vendor_event`.
+- Rows it cannot place in time — no date, an impossible date — are counted in
+  the stats and skipped, never given an invented timestamp. Text dates are read
+  day-first by default (`date_order="MDY"` for month-first sheets); a date that
+  is invalid in that order is not silently flipped.
+- A date with no time sorts at midnight and is marked
+  `timestamp_precision: "date"`. Its real place among that day's timed messages
+  is unknown, so when an order's open-delay verdict would flip if those rows
+  sat at the end of the day instead, the order is flagged
+  `open_delay_uncertain` and answers say so, rather than picking one.
+- An order cell holding several numbers (`PO-2025-118`) gives the row no order
+  unless only one non-year number is left; ambiguous rows are counted.
+- The same file added twice is refused, rather than doubling every row.
+- Every row keeps `source_ref` (file, sheet, row number as Excel shows it), and
+  citations carry it, so a cited row can be found in the original file.
+- Sheet rows are never sent to the reply-attribution model: a row is not a reply
+  to the message before it.
+
+### Asking questions
+
+`occuralog.ask` reads a question as one of four kinds:
+
+| Kind | Example | Answered by |
+|---|---|---|
+| One order | "where is order 4821?", "4821 ka kya scene hai" | Rules: span, open-delay state, the event types asked about, latest message. Optionally a local model. |
+| Open delays | "which orders are delayed?", "kaun se orders delayed hain" | Rules: exactly what `has_open_delay` says, order by order. |
+| Event search | "which orders had quality rejections?" | Rules: each order with that event type, first such message cited. |
+| Anything else | "what's the weather" | Refused, with the questions it can answer. |
+
+What it does not do:
+
+- **It never answers without citing.** Each `[n]` resolves to a verbatim
+  message or sheet row in `citations`. The text is read back out of the
+  timeline, never restated.
+- **It does not guess at missing orders.** A number counts as an order when the
+  data has that order or the question calls it one ("order 9999"); an order
+  that is not in the data is said to be missing. "Delayed in 2025" is a year.
+- **The model is opt-in and checked.** With `use_model=True` (or `--model`), a
+  local Ollama model writes single-order answers from the numbered timeline. An
+  answer that cites a message that does not exist, or cites nothing, is thrown
+  away and the rules answer is returned with a warning saying why. Even a
+  model answer that passes has only real citations: whether each sentence fairly
+  reads its cited message is still for the reader to check.
+- **Fleet answers inherit the keyword rules' mistakes**, and say so in a warning.
+  On the fixture, three of the four "open delays" come from the delay rule
+  misfiring on "nahi aaya" (a payment, a crane driver, a conditional); see
+  *Measured accuracy*.
+
+### HTTP API
+
+```
+uvicorn occuralog.api:app --port 8010
+```
+
+```
+POST   /sessions                          upload a WhatsApp .txt export
+GET    /sessions                          list sessions, newest first
+GET    /sessions/{sid}                    session metadata and parser stats
+DELETE /sessions/{sid}                    remove a session
+POST   /sessions/{sid}/sources            add an Excel (.xlsx) or CSV sheet
+POST   /sessions/{sid}/resolve            run reply-to-order attribution (needs Ollama)
+GET    /sessions/{sid}/orders             every order, most recent activity first
+GET    /sessions/{sid}/orders/{order_no}  one order's timeline, citations, prompt context
+POST   /sessions/{sid}/ask                {"question": "..."} → answer with citations
+GET    /health
+```
+
+Sessions are stored under `./data/sessions` (override with `OCCURALOG_DATA_DIR`).
+The original export is kept byte-for-byte, because citations point at verbatim
+messages.
 
 ---
 
@@ -93,14 +261,18 @@ occuralog/
 
 This library is in early experimental development. Everything is being built in public.
 
-- [ ] Core ingestion layer
 - [x] WhatsApp export parser (Python v0.1)
 - [x] Per-order timelines + open-delay detection
-- [ ] Excel parser
+- [x] HTTP API — sessions, ingest, order endpoints
+- [x] Session store on disk (verbatim export + events)
+- [x] Reply-to-order attribution (local model, opt-in, kept apart from explicit matches)
+- [x] Static demo site, diffed against `timeline.py` in CI
+- [x] Excel / CSV parser, merged into the same timelines
+- [x] Labelled ground truth + measured accuracy (provisional, see above)
+- [x] Plain-language questions, answered with citations (rules; local model opt-in)
 - [ ] PostgreSQL event store
-- [ ] Extraction pipeline (rule-based + LLM fallback)
+- [ ] LLM fallback for messages the rules leave as `unknown`
 - [ ] Anomaly detection (statistical baseline)
-- [ ] Natural language query interface
 
 **v0.1 milestone:** Accept a WhatsApp export, parse it with rule-based extraction, derive per-order timelines, and expose a simple Python query API. Once that works reliably on real messy data — everything else builds on this foundation.
 
@@ -118,7 +290,7 @@ If you work in manufacturing, construction, logistics, supply chain, or any doma
 
 Real problems from real domains directly shape what gets built next. Every contribution — a parser for a format you have encountered, a domain-specific extraction schema, a use case you want to test against — is welcome.
 
-[Open an issue](https://github.com/kashaffatimajaffrey-design/occuralog/issues) or reach out directly.
+[Open an issue](https://github.com/occurisai/occuralog/issues) or reach out directly.
 
 ---
 
@@ -136,7 +308,7 @@ This project is being documented as a public experimental case study.
 **Kashaf Fatima**  
 Founder & Lead AI Engineer, Occuris AI
 
-[LinkedIn](https://www.linkedin.com/in/kashaf-fatima-jaffri67) · [GitHub](https://github.com/kashaffatimajaffrey-design) · [Substack](https://kashaf00.substack.com/?r=6dy1rv&utm_campaign=pub-share-checklist)
+[LinkedIn](https://www.linkedin.com/in/kashaf-fatima-jaffri67) · [GitHub](https://github.com/kashaff-codes) · [Substack](https://kashaf00.substack.com/?r=6dy1rv&utm_campaign=pub-share-checklist)
 
 ---
 

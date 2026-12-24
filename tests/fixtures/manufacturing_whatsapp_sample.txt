@@ -5,7 +5,7 @@
 # Group: "Steel Ops - Production 🏭"
 # Date range: January 2024 — June 2026
 # Language: Mixed Urdu/Roman Urdu/English (as spoken in Pakistani factory ops groups)
-# 150 messages
+# 192 messages
 # ---
 
 [1/8/2024, 9:02 AM] Tariq Usman: order 3201 ka material kab aayega? vendor ne kal bola tha aaj deliver hoga
