@@ -10,6 +10,7 @@ HTTP interface over the parser and timeline modules.
     POST   /sessions/{sid}/sources            add an Excel (.xlsx) or CSV sheet
     GET    /sessions/{sid}/orders             every order, most recent first
     GET    /sessions/{sid}/orders/{order_no}  timeline, citations, prompt_context
+    POST   /sessions/{sid}/ask                a plain-language question, answered with citations
     GET    /health
 
 The two order endpoints return exactly what occuralog.timeline computes. This
@@ -29,7 +30,10 @@ import os
 from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
+from pydantic import BaseModel, Field
+
 from occuralog import store
+from occuralog.ask import ask
 from occuralog.store import EmptyExport, SessionNotFound, UnsupportedSource
 from occuralog.resolve import OllamaUnavailable, annotate
 from occuralog.timeline import list_orders, order_detail, order_numbers
@@ -251,6 +255,36 @@ def get_order(
     detail = order_detail(events, order_no, include_inferred=include_inferred)
     detail["session_id"] = session_id
     return detail
+
+
+class Question(BaseModel):
+    question: str = Field(..., max_length=500)
+    include_inferred: bool = False
+    use_model: bool = Field(
+        False,
+        description=(
+            "Let a local Ollama model write the answer for a single-order question. "
+            "Its citations are checked; if they fail, or the model is unreachable, the "
+            "rules answer is returned with a warning saying why."
+        ),
+    )
+
+
+@router.post("/sessions/{session_id}/ask")
+def ask_question(session_id: str, body: Question) -> dict:
+    """
+    Answer a question about the session, citing the messages behind it.
+
+    Every [n] in `answer` resolves to an entry in `citations` with the verbatim
+    message or sheet row. `kind` says how the question was read; `method` says
+    whether rules or the model wrote the answer.
+    """
+    events = _events_or_404(session_id)
+    result = ask(
+        events, body.question, include_inferred=body.include_inferred, use_model=body.use_model
+    )
+    result["session_id"] = session_id
+    return result
 
 
 app.include_router(router)

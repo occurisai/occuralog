@@ -56,11 +56,22 @@ sheet = ExcelParser("order_tracker.xlsx").parse()   # .xlsx or .csv
 order_detail(events + sheet, "4821")                # chat messages and sheet rows, one timeline
 ```
 
+And ask it questions in plain language, English or Roman Urdu. Every claim cites
+the message or sheet row behind it:
+
+```
+$ python -m occuralog.ask export.txt "kaun se orders delayed hain?"
+4 orders have an open delay, meaning the latest delay has no dispatch or arrival
+after it: order 4821 ("order 4821 ka truck nahi aaya abhi tak…" [1]); …
+
+[1] 11/11/2025 9:00 AM — Ahmed Raza: order 4821 ka truck nahi aaya abhi tak. …
+```
+
 That is the public surface today: parsers for WhatsApp exports and Excel/CSV
 sheets, per-order timelines with open-delay detection, an opt-in local-model pass
-that attaches replies to the order being discussed, and an HTTP API that keeps
-each upload as a session on disk. A database and natural-language querying are
-not built yet.
+that attaches replies to the order being discussed, plain-language questions
+answered with citations, and an HTTP API that keeps each upload as a session on
+disk. A database is not built yet.
 
 The API stays the same regardless of how messy the input is.
 
@@ -87,7 +98,7 @@ Attribution     — replies → the order under discussion          (built, loca
         ↓
 Storage         — one session per upload, JSON files on disk     (built, no database)
         ↓
-Query           — natural language → structured answer          (not built)
+Query           — question → answer, every claim cited            (built, rules; model opt-in)
 ```
 
 The algorithm does not change across domains. The extraction rules and schema do.
@@ -141,6 +152,7 @@ occuralog/
 │   ├── timeline.py       # per-order timelines, open-delay rule, citations
 │   ├── resolve.py        # attach replies to the order under discussion (Ollama, opt-in)
 │   ├── store.py          # one directory per uploaded export: export.txt, events.json, meta.json
+│   ├── ask.py            # plain-language questions -> cited answers
 │   ├── evaluate.py       # score the parser against hand-labelled ground truth
 │   └── api.py            # HTTP API over the above
 ├── assets/ + index.html  # static demo site; demo.js is diffed against timeline.py in CI
@@ -184,6 +196,35 @@ closes it.
 - Sheet rows are never sent to the reply-attribution model: a row is not a reply
   to the message before it.
 
+### Asking questions
+
+`occuralog.ask` reads a question as one of four kinds:
+
+| Kind | Example | Answered by |
+|---|---|---|
+| One order | "where is order 4821?", "4821 ka kya scene hai" | Rules: span, open-delay state, the event types asked about, latest message. Optionally a local model. |
+| Open delays | "which orders are delayed?", "kaun se orders delayed hain" | Rules: exactly what `has_open_delay` says, order by order. |
+| Event search | "which orders had quality rejections?" | Rules: each order with that event type, first such message cited. |
+| Anything else | "what's the weather" | Refused, with the questions it can answer. |
+
+What it does not do:
+
+- **It never answers without citing.** Each `[n]` resolves to a verbatim
+  message or sheet row in `citations`. The text is read back out of the
+  timeline, never restated.
+- **It does not guess at missing orders.** An order number that is not in the
+  data is said to be missing.
+- **The model is opt-in and checked.** With `use_model=True` (or `--model`), a
+  local Ollama model writes single-order answers from the numbered timeline. An
+  answer that cites a message that does not exist, or cites nothing, is thrown
+  away and the rules answer is returned with a warning saying why. Even a
+  model answer that passes has only real citations: whether each sentence fairly
+  reads its cited message is still for the reader to check.
+- **Fleet answers inherit the keyword rules' mistakes**, and say so in a warning.
+  On the fixture, three of the four "open delays" come from the delay rule
+  misfiring on "nahi aaya" (a payment, a crane driver, a conditional); see
+  *Measured accuracy*.
+
 ### HTTP API
 
 ```
@@ -199,6 +240,7 @@ POST   /sessions/{sid}/sources            add an Excel (.xlsx) or CSV sheet
 POST   /sessions/{sid}/resolve            run reply-to-order attribution (needs Ollama)
 GET    /sessions/{sid}/orders             every order, most recent activity first
 GET    /sessions/{sid}/orders/{order_no}  one order's timeline, citations, prompt context
+POST   /sessions/{sid}/ask                {"question": "..."} → answer with citations
 GET    /health
 ```
 
@@ -223,7 +265,7 @@ This library is in early experimental development. Everything is being built in 
 - [ ] PostgreSQL event store
 - [ ] LLM fallback for messages the rules leave as `unknown`
 - [ ] Anomaly detection (statistical baseline)
-- [ ] Natural language query interface
+- [x] Plain-language questions, answered with citations (rules; local model opt-in)
 
 **v0.1 milestone:** Accept a WhatsApp export, parse it with rule-based extraction, derive per-order timelines, and expose a simple Python query API. Once that works reliably on real messy data — everything else builds on this foundation.
 

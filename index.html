@@ -143,8 +143,8 @@
           That is the whole public surface today: a rule-based WhatsApp parser, per-order timelines,
           an open-delay rule, an opt-in local-model pass that attaches replies to the order under
           discussion, an Excel/CSV parser whose rows join the same timelines, and an HTTP API that
-          stores each upload as a session on disk. A database and natural-language querying are
-          not built yet.
+          stores each upload as a session on disk, and plain-language questions answered with a
+          citation for every claim. A database is not built yet.
         </p>
       </div>
       <div class="code-block">
@@ -175,7 +175,7 @@ parser.<span class="fn">summary</span>()
       <div class="pipe-step"><span class="pipe-num">03</span><span class="pipe-name">Timelines</span><span class="pipe-desc">Per-order ordering, open-delay detection</span><span class="pipe-tech done">built</span></div>
       <div class="pipe-step"><span class="pipe-num">04</span><span class="pipe-name">Storage</span><span class="pipe-desc">Each upload kept as a session: the verbatim export plus its events, as JSON files</span><span class="pipe-tech done">built · files, no database</span></div>
       <div class="pipe-step"><span class="pipe-num">05</span><span class="pipe-name">Detection</span><span class="pipe-desc">Anomaly and pattern recognition over the stream</span><span class="pipe-tech">not built</span></div>
-      <div class="pipe-step"><span class="pipe-num">06</span><span class="pipe-name">Query</span><span class="pipe-desc">Natural language → structured answer</span><span class="pipe-tech">not built</span></div>
+      <div class="pipe-step"><span class="pipe-num">06</span><span class="pipe-name">Query</span><span class="pipe-desc">Plain-language question → answer, every claim citing a message</span><span class="pipe-tech done">built · rules, model opt-in</span></div>
     </div>
 
     <h3>Where it's going: syncretic by design</h3>
@@ -233,8 +233,8 @@ parser.<span class="fn">summary</span>()
       rules in Urdu, Roman Urdu and English; it catches many of them and misses some, and what it
       misses is marked <em>unknown</em>. Per-order timelines and the open-delay rule work and are
       covered by tests. Each upload is stored on disk as a session, with the original export kept
-      verbatim so every cited message can be checked. A database, search and a natural-language
-      interface are not built.
+      verbatim so every cited message can be checked. Questions in plain language are answered
+      with a citation for every claim. A database is not built.
     </p>
     <div class="status-grid">
       <div class="status-item done"><span class="status-dot"></span>WhatsApp export parser (Python v0.1)</div>
@@ -248,7 +248,7 @@ parser.<span class="fn">summary</span>()
       <div class="status-item"><span class="status-dot"></span>Database event store (Postgres)</div>
       <div class="status-item"><span class="status-dot"></span>LLM fallback for <em>unknown</em> messages</div>
       <div class="status-item"><span class="status-dot"></span>Anomaly detection (statistical baseline)</div>
-      <div class="status-item"><span class="status-dot"></span>Natural language query interface</div>
+      <div class="status-item done"><span class="status-dot"></span>Plain-language questions — every claim cites a message</div>
       <div class="status-item done"><span class="status-dot"></span>Labelled dataset + published accuracy (provisional)</div>
       <div class="status-item"><span class="status-dot"></span>MLflow experiment tracking</div>
     </div>
