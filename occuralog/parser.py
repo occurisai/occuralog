@@ -73,6 +73,11 @@ RULES = {
         "bhej diya", "send kar diya", "tracking",
         "truck chal pada", "container clear", "material aa gaya", "material aa gaye",
         "unloading",
+        # English, as order trackers and delivery logs write it. None of these
+        # occur in the WhatsApp fixture, so they change no chat label; they
+        # exist so a sheet row saying "received" closes a delay the same way
+        # "material aa gaya" does.
+        "received", "delivered", "arrived",
     ],
     "production_status": [
         "production resume", "production start", "production band",

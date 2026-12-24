@@ -106,6 +106,14 @@ def ollama_config() -> dict:
     }
 
 
+CHAT_SOURCE = "whatsapp_export"
+
+
+def is_chat(event: dict) -> bool:
+    """Events from a chat export. Older events predate the source field."""
+    return event.get("source", CHAT_SOURCE) == CHAT_SOURCE
+
+
 def propose_order(events: list[dict], index: int) -> str | None:
     """
     The heuristic: the most recent explicitly mentioned order, within
@@ -258,6 +266,22 @@ def annotate(events: list[dict], max_workers: int = 6, progress=None) -> dict:
     """
     config = ollama_config()
 
+    # Thread context only exists inside a chat. A spreadsheet row is not a
+    # reply to the message before it, so rows from other sources are never
+    # sent to the model and never used as context: their attribution is
+    # whatever order the row itself names. The chat is resolved as its own
+    # sequence, so a sheet merged into the same session cannot sit between a
+    # message and the thread it belongs to.
+    for event in events:
+        if not is_chat(event):
+            event["attribution"] = (
+                ATTRIBUTION_EXPLICIT if event.get("order_numbers") else ATTRIBUTION_NONE
+            )
+            event["inferred_order_numbers"] = []
+            event["inference"] = None
+    chat = [event for event in events if is_chat(event)]
+    all_events, events = events, chat
+
     pending = []
     for index, event in enumerate(events):
         if event.get("order_numbers"):
@@ -278,6 +302,7 @@ def annotate(events: list[dict], max_workers: int = 6, progress=None) -> dict:
             if progress:
                 progress(done, len(pending))
 
+    events = all_events
     rejected = sum(
         1
         for e in events
@@ -290,6 +315,7 @@ def annotate(events: list[dict], max_workers: int = 6, progress=None) -> dict:
         "inferred": sum(1 for e in events if e.get("attribution") == ATTRIBUTION_INFERRED),
         "unattributed": sum(1 for e in events if e.get("attribution") == ATTRIBUTION_NONE),
         "considered": len(pending),
+        "other_sources_not_sent_to_model": len(all_events) - len(chat),
         "proposals_rejected_by_model": rejected,
         "method": METHOD,
         "model": config["model"],

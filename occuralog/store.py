@@ -10,6 +10,11 @@ three things to disk under the session's directory:
     events.json  parser output
     meta.json    session metadata and parser stats
 
+A session can then take more sources — an Excel order tracker, a CSV delivery
+log — with add_source. Each is kept verbatim under sources/, and its rows are
+appended to events.json after the chat, so the chat stays one contiguous
+sequence for thread-context attribution.
+
 The source export is kept because citations point at verbatim messages. If the
 raw text is discarded there is no longer anything to check an answer against.
 
@@ -28,7 +33,10 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from occuralog.excel import ExcelParser, SheetError
 from occuralog.parser import WhatsAppParser
+
+SHEET_SUFFIXES = (".xlsx", ".xlsm", ".csv")
 
 SESSION_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 
@@ -116,6 +124,52 @@ def create_session(filename: str, raw_bytes: bytes) -> dict:
         # Never leave a half-written session behind for a later read to trip on.
         shutil.rmtree(directory, ignore_errors=True)
         raise
+
+
+class UnsupportedSource(ValueError):
+    """An added source could not be read as a sheet."""
+
+
+def add_source(
+    session_id: str, filename: str, raw_bytes: bytes, sheet: str | None = None, date_order: str = "DMY"
+) -> dict:
+    """
+    Add an Excel or CSV file to an existing session and return the updated metadata.
+
+    The file is stored byte-for-byte, its rows become events appended after the
+    existing ones, and the parse stats go into meta.json under "sources". A file
+    that yields no rows raises UnsupportedSource and leaves the session as it was.
+    """
+    meta = get_meta(session_id)
+    name = Path(filename or "sheet.xlsx").name
+    if Path(name).suffix.lower() not in SHEET_SUFFIXES:
+        raise UnsupportedSource(f"Expected an .xlsx or .csv file, got {name!r}.")
+
+    try:
+        parser = ExcelParser(name, sheet=sheet, date_order=date_order, raw=raw_bytes)
+        new_events = parser.parse()
+    except (SheetError, ValueError) as exc:
+        raise UnsupportedSource(str(exc)) from exc
+    if not new_events:
+        raise UnsupportedSource(
+            f"No dated rows were found in {name}. Rows need a readable date to go on a timeline."
+        )
+
+    sources = meta.get("sources") or []
+    stored_as = f"sources/{len(sources) + 1:02d}_{name}"
+    directory = _session_dir(session_id)
+    (directory / "sources").mkdir(exist_ok=True)
+    (directory / stored_as).write_bytes(raw_bytes)
+    for event in new_events:
+        event["source_ref"]["stored_as"] = stored_as
+
+    save_events(session_id, load_events(session_id) + new_events)
+    sources.append(
+        {"filename": name, "stored_as": stored_as, "added_at": _now(), "stats": parser.stats}
+    )
+    return update_meta(
+        session_id, sources=sources, event_count=meta.get("event_count", 0) + len(new_events)
+    )
 
 
 def get_meta(session_id: str) -> dict:

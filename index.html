@@ -142,8 +142,9 @@
         <p class="muted small">
           That is the whole public surface today: a rule-based WhatsApp parser, per-order timelines,
           an open-delay rule, an opt-in local-model pass that attaches replies to the order under
-          discussion, and an HTTP API that stores each upload as a session on disk. Other input
-          formats, a database, and natural-language querying are not built yet.
+          discussion, an Excel/CSV parser whose rows join the same timelines, and an HTTP API that
+          stores each upload as a session on disk. A database and natural-language querying are
+          not built yet.
         </p>
       </div>
       <div class="code-block">
@@ -243,7 +244,7 @@ parser.<span class="fn">summary</span>()
       <div class="status-item done"><span class="status-dot"></span>Session store on disk — verbatim export + events</div>
       <div class="status-item done"><span class="status-dot"></span>Reply-to-order attribution — local model, opt-in, kept apart from explicit matches</div>
       <div class="status-item done"><span class="status-dot"></span>Static demo, diffed against the product in CI</div>
-      <div class="status-item"><span class="status-dot"></span>Excel parser</div>
+      <div class="status-item done"><span class="status-dot"></span>Excel / CSV parser — sheet rows join the same order timelines</div>
       <div class="status-item"><span class="status-dot"></span>Database event store (Postgres)</div>
       <div class="status-item"><span class="status-dot"></span>LLM fallback for <em>unknown</em> messages</div>
       <div class="status-item"><span class="status-dot"></span>Anomaly detection (statistical baseline)</div>

@@ -7,6 +7,7 @@ HTTP interface over the parser and timeline modules.
     GET    /sessions                          list sessions, newest first
     GET    /sessions/{sid}                    session metadata
     DELETE /sessions/{sid}                    remove a session
+    POST   /sessions/{sid}/sources            add an Excel (.xlsx) or CSV sheet
     GET    /sessions/{sid}/orders             every order, most recent first
     GET    /sessions/{sid}/orders/{order_no}  timeline, citations, prompt_context
     GET    /health
@@ -25,11 +26,11 @@ from __future__ import annotations
 
 import os
 
-from fastapi import APIRouter, FastAPI, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from occuralog import store
-from occuralog.store import EmptyExport, SessionNotFound
+from occuralog.store import EmptyExport, SessionNotFound, UnsupportedSource
 from occuralog.resolve import OllamaUnavailable, annotate
 from occuralog.timeline import list_orders, order_detail, order_numbers
 
@@ -124,6 +125,37 @@ def remove_session(session_id: str):
         store.delete_session(session_id)
     except SessionNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/sessions/{session_id}/sources", status_code=201)
+async def add_source(
+    session_id: str,
+    file: UploadFile = File(...),
+    sheet: str | None = Form(None),
+    date_order: str = Form("DMY"),
+) -> dict:
+    """
+    Add an Excel or CSV sheet (an order tracker, a delivery log) to a session.
+
+    Its rows join the same per-order timelines as the chat. date_order says how
+    to read dates typed as text: "DMY" (default) or "MDY".
+    """
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=422, detail="The uploaded file is empty.")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File is {len(raw) / 1e6:.1f} MB; the limit is {MAX_UPLOAD_BYTES / 1e6:.0f} MB.",
+        )
+    if date_order not in ("DMY", "MDY"):
+        raise HTTPException(status_code=422, detail="date_order must be DMY or MDY.")
+    try:
+        return store.add_source(session_id, file.filename or "sheet.xlsx", raw, sheet, date_order)
+    except SessionNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except UnsupportedSource as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------

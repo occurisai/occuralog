@@ -47,11 +47,20 @@ list_orders(events)            # every order, most recent activity first, with o
 order_detail(events, "3201")   # that order's messages, oldest first, with numbered citations
 ```
 
-That is the public surface today: a rule-based WhatsApp export parser, per-order
-timelines with open-delay detection, an opt-in local-model pass that attaches
-replies to the order being discussed, and an HTTP API that keeps each upload as a
-session on disk. Other input formats, a database, and natural-language querying
-are not built yet.
+Add the Excel order tracker, and its rows land on the same timelines:
+
+```python
+from occuralog.excel import ExcelParser
+
+sheet = ExcelParser("order_tracker.xlsx").parse()   # .xlsx or .csv
+order_detail(events + sheet, "4821")                # chat messages and sheet rows, one timeline
+```
+
+That is the public surface today: parsers for WhatsApp exports and Excel/CSV
+sheets, per-order timelines with open-delay detection, an opt-in local-model pass
+that attaches replies to the order being discussed, and an HTTP API that keeps
+each upload as a session on disk. A database and natural-language querying are
+not built yet.
 
 The API stays the same regardless of how messy the input is.
 
@@ -66,7 +75,7 @@ them for anyone who wants to upload an export over HTTP.
 ### The Algorithm
 
 ```
-Raw Input (WhatsApp export)
+Raw Input (WhatsApp export, Excel / CSV sheet)
         ↓
 Parsing         — normalise format, handle malformed data       (built)
         ↓
@@ -128,9 +137,11 @@ Caveats, stated plainly:
 occuralog/
 ├── occuralog/
 │   ├── parser.py         # WhatsApp export -> classified JSON events
+│   ├── excel.py          # Excel / CSV sheet rows -> the same events
 │   ├── timeline.py       # per-order timelines, open-delay rule, citations
 │   ├── resolve.py        # attach replies to the order under discussion (Ollama, opt-in)
 │   ├── store.py          # one directory per uploaded export: export.txt, events.json, meta.json
+│   ├── evaluate.py       # score the parser against hand-labelled ground truth
 │   └── api.py            # HTTP API over the above
 ├── assets/ + index.html  # static demo site; demo.js is diffed against timeline.py in CI
 ├── tests/                # fixtures and test suite
@@ -149,6 +160,30 @@ Inferred attributions are never mixed into explicit ones. They live in
 `inferred_order_numbers`, every event carries `attribution: explicit | inferred |
 unattributed`, and every timeline figure is reported both ways.
 
+### Excel and CSV sheets
+
+An order tracker or vendor delivery log becomes one event per row, with the
+same fields as a chat message, so `build_timeline` puts both on one order's
+timeline. In the fixtures, chat alone leaves order 4821's delay open (the
+"material aa gaya" reply never says 4821); the tracker row "Material received"
+closes it.
+
+- The header row is found even under a title block; columns are matched by
+  name (date, order / PO / job, status / remarks, updated by, …). Columns it
+  does not recognise stay in the row text.
+- Only status and remarks cells are classified, so a Vendor column does not make
+  every row a `vendor_event`.
+- Rows it cannot place in time — no date, an impossible date — are counted in
+  the stats and skipped, never given an invented timestamp. Text dates are read
+  day-first by default (`date_order="MDY"` for month-first sheets); a date that
+  is invalid in that order is not silently flipped.
+- A date with no time sorts at midnight and is marked
+  `timestamp_precision: "date"`.
+- Every row keeps `source_ref` (file, sheet, row number as Excel shows it), and
+  citations carry it, so a cited row can be found in the original file.
+- Sheet rows are never sent to the reply-attribution model: a row is not a reply
+  to the message before it.
+
 ### HTTP API
 
 ```
@@ -160,6 +195,7 @@ POST   /sessions                          upload a WhatsApp .txt export
 GET    /sessions                          list sessions, newest first
 GET    /sessions/{sid}                    session metadata and parser stats
 DELETE /sessions/{sid}                    remove a session
+POST   /sessions/{sid}/sources            add an Excel (.xlsx) or CSV sheet
 POST   /sessions/{sid}/resolve            run reply-to-order attribution (needs Ollama)
 GET    /sessions/{sid}/orders             every order, most recent activity first
 GET    /sessions/{sid}/orders/{order_no}  one order's timeline, citations, prompt context
@@ -182,7 +218,8 @@ This library is in early experimental development. Everything is being built in 
 - [x] Session store on disk (verbatim export + events)
 - [x] Reply-to-order attribution (local model, opt-in, kept apart from explicit matches)
 - [x] Static demo site, diffed against `timeline.py` in CI
-- [ ] Excel parser
+- [x] Excel / CSV parser, merged into the same timelines
+- [x] Labelled ground truth + measured accuracy (provisional, see above)
 - [ ] PostgreSQL event store
 - [ ] LLM fallback for messages the rules leave as `unknown`
 - [ ] Anomaly detection (statistical baseline)

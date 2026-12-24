@@ -214,6 +214,9 @@ def build_citations(timeline: list[dict]) -> list[dict]:
             "text": event.get("text"),
             "event_types": event.get("event_types") or [],
             "attribution": attribution_of(event),
+            # Where to check it: a chat message, or a row in a named sheet.
+            "source": event.get("source", "whatsapp_export"),
+            "source_ref": event.get("source_ref"),
         }
         for index, event in enumerate(timeline, start=1)
     ]
@@ -233,6 +236,10 @@ def build_prompt_context(timeline: list[dict]) -> str:
         # this context must be able to tell which lines are certainly about
         # this order and which were attached to it by inference.
         marker = " (inferred)" if attribution_of(event) == ATTR_INFERRED else ""
+        ref = event.get("source_ref")
+        if ref:
+            # A sheet row is not something someone said; label it as a row.
+            marker += f" (sheet {ref.get('file')} › {ref.get('sheet')}, row {ref.get('row')})"
         lines.append(
             f"[{index}]{marker} {stamp} — {event.get('sender')}: {event.get('text')}"
         )
