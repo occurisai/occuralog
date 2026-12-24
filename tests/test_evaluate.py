@@ -161,8 +161,9 @@ def test_landing_page_figures_match_the_evaluator(report):
     page = " ".join((ROOT / "index.html").read_text(encoding="utf-8").split())
     exact = report["classification"]["exact_match"] * 100
     delay = report["classification"]["per_type"]["delivery_delay"]["precision"] * 100
+    recall = report["classification"]["per_type"]["delivery_delay"]["recall"] * 100
     assert f"{exact:.1f}% of messages get exactly the right set" in page
-    assert f"weakest at {delay:.1f}% precision" in page
+    assert f"delay rule is at {delay:.1f}% precision and {recall:.1f}% recall" in page
 
 
 def test_a_type_the_parser_never_finds_scores_zero_in_macro_f1():

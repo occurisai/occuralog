@@ -122,23 +122,24 @@ scores the parser against them:
 | What | Figure |
 |---|---|
 | Messages labelled | 192 |
-| Keyword-match rate (a rule fired — not accuracy) | 70.3% |
-| Event type: exact label-set match | 67.7% |
-| Event type: micro precision / recall / F1 | 71.8% / 80.7% / 76.0% |
-| Messages with a real event left `unknown` | 13 of 130 |
-| Chatter given an event type anyway | 18 of 62 |
-| `delivery_delay` precision / recall | 45.5% / 55.6% |
+| Keyword-match rate (a rule fired — not accuracy) | 69.3% |
+| Event type: exact label-set match | 69.8% |
+| Event type: micro precision / recall / F1 | 75.0% / 82.8% / 78.7% |
+| Messages with a real event left `unknown` | 14 of 130 |
+| Chatter given an event type anyway | 17 of 62 |
+| `delivery_delay` precision / recall | 100.0% / 77.8% |
 | Order attribution, explicit regex: precision / recall | 100.0% / 28.1% |
 | Order attribution, reply heuristic with no gate: precision | 78.0% |
-| Open-delay verdict matches gold (explicit attribution) | 26 of 31 orders |
+| Open-delay verdict matches gold (explicit attribution) | 27 of 31 orders |
 <!-- accuracy:end -->
 
 Caveats, stated plainly:
 
 - **The labels are a first pass made with an AI assistant and have not yet been
   reviewed by a person.** Until they are, treat these figures as provisional.
-- **This is the same synthetic data the keyword rules were written against.**
-  These are training-set numbers. Real exports will score lower.
+- **This is the same synthetic data the keyword rules were written against**, and
+  the delay rule's vetoes were tuned by reading its errors on it. These are
+  training-set numbers. Real exports will score lower.
 - A CI test checks this table against the evaluator, so it cannot go stale
   silently. Refresh it with `python -m occuralog.evaluate --update-readme`.
 
@@ -227,10 +228,10 @@ What it does not do:
   away and the rules answer is returned with a warning saying why. Even a
   model answer that passes has only real citations: whether each sentence fairly
   reads its cited message is still for the reader to check.
-- **Fleet answers inherit the keyword rules' mistakes**, and say so in a warning.
-  On the fixture, three of the four "open delays" come from the delay rule
-  misfiring on "nahi aaya" (a payment, a crane driver, a conditional); see
-  *Measured accuracy*.
+- **Fleet answers inherit the keyword rules' mistakes and the attribution gap**,
+  and say so in a warning. On the fixture, all three "open delays" (3650, 4600,
+  4821) are real delays whose closing arrival is a reply that never states the
+  order number; reply attribution (`/resolve`) is what closes them.
 
 ### HTTP API
 

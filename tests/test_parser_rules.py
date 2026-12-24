@@ -61,3 +61,43 @@ class TestWordBoundaryMatching:
 
     def test_attachments_are_still_detected_structurally(self):
         assert classify("[Document: punchlist_5600_final.pdf]") == ["document_attachment"]
+
+
+# ---------------------------------------------------------------------------
+# Delay vetoes: "nahi aaya" about money, people, or a condition is not a delay
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "text",
+    [
+        "order 4001 ka advance payment nahi aaya abhi tak",
+        "ek welder nahi aaya. phone nahi utha raha",
+        "crane driver nahi aaya",
+        "aaj labour nahi aayi",
+        "agar material nahi aaya to production ruk jayegi",
+        "advance aayi to production. nahi aayi to rok lena",
+        "client ko delay nahi kar sakte",
+    ],
+)
+def test_nahi_aaya_about_money_people_or_a_condition_is_not_a_delay(text):
+    assert "delivery_delay" not in classify(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "order 4821 ka truck nahi aaya abhi tak",
+        "material nahi aaya abhi tak",
+        "steel ki delivery nahi aayi",
+        # A veto blanks only its own span; a real delay elsewhere still counts.
+        "payment nahi aaya, aur truck bhi late hai",
+        "vendor ne material delivery miss ki",
+        "container hold ho gaya hai customs mein",
+        "truck ruka hua hai toll pe",
+    ],
+)
+def test_real_delays_are_still_caught(text):
+    assert "delivery_delay" in classify(text)
+
+
+def test_work_stopping_is_production_status_not_a_delay():
+    assert classify("heavy lifting ruki hui hai") == ["production_status"]
